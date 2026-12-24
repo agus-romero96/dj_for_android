@@ -1,0 +1,208 @@
+# Plan del proyecto: DJ Accesible para Android
+
+Estado: Fase 1, Hito 1 en curso (compila y tests en verde; falta prueba en teléfono).
+
+Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
+
+---
+
+## Visión general por fases
+
+### Fase 1: MVP (objetivo actual)
+Estructura multimódulo, motor C++ con Oboe reproduciendo 2 pistas locales (MP3/WAV/FLAC) en
+Deck A y B con mezcla en tiempo real; Play/Pausa, Cue, avance/retroceso, volumen por deck,
+crossfader accesible, buses Master + Cue, Vista Normal accesible, Modo Cabina básico, feedback
+háptico y TTS interno.
+
+### Fase 2: DSP musical
+- Pitch/Tempo con time-stretching (SoundTouch, licencia LGPL; o Rubber Band, GPL/comercial:
+  decidir licencia antes de integrar) en `core-audio/src/main/cpp/dsp/`.
+- EQ de 3 bandas por deck (biquads), filtro LPF/HPF de un solo mando.
+- Detección de BPM (offline, al cargar la pista) y anuncio de BPM bajo demanda.
+- Streaming de decodificación (en vez de pista completa en RAM) para pistas largas.
+- Accesibilidad: cada nuevo mando usa `AccessibleStepControl`; "centrar EQ" con vibración.
+
+### Fase 3: Audio para eventos
+- `OutputRouter` con Modo Mono Split (izquierda = Master mono, derecha = Cue mono) para cable
+  divisor en el jack.
+- Interfaces USB-C multicanal (4 canales: 1-2 Master, 3-4 Cue) con selección de dispositivo.
+- Grabación de sesión (Bus Master a WAV/FLAC en hilo aparte, cola lock-free).
+- Ruteo del TTS interno al Bus Cue: `SpeechOutput` que sintetiza a PCM
+  (`TextToSpeech.synthesizeToFile`) y lo inyecta en el Cue, para que el público no lo oiga.
+- Cue mix (mezcla Cue/Master en audífonos) y volumen de audífonos.
+
+### Fase 4: Hardware y biblioteca avanzada
+- `feature-hardware`: Android MIDI API (`MidiManager`), mapeos de controladores, MIDI learn
+  accesible por voz.
+- Atajos de teclado físico Bluetooth/USB (`onKeyEvent`) que emiten `DjAction`.
+- Hot Cues (8 por deck), Loops (auto-loop 1/2/4/8 tiempos), sync de tempo.
+- Biblioteca: búsqueda, playlists, historial, ordenar por BPM/tonalidad, análisis por lotes.
+
+---
+
+## Fase 1: desglose técnico
+
+Decisiones de diseño de la Fase 1:
+- Decodificación de la pista **completa a RAM** como `float` estéreo a la frecuencia del stream
+  (simple y permite búsqueda instantánea). Límite: ~10 min por pista (~230 MB por deck a 48 kHz);
+  si la pista excede el límite se rechaza con mensaje claro. Streaming llega en Fase 2.
+- Decodificador: NDK `AMediaExtractor` + `AMediaCodec` (MP3/WAV/FLAC sin librerías extra) y
+  remuestreo con `oboe::resampler::MultiChannelResampler` si la frecuencia difiere.
+- Comunicación Kotlin → C++: parámetros por `std::atomic`; comandos (play, seek, cargar) por cola
+  SPSC lock-free. C++ → Kotlin: sondeo de posición cada 100 ms desde una corrutina (no callbacks
+  JNI desde el hilo de audio).
+- Botón **Cue** (estilo CDJ): en pausa, pulsar fija el punto cue en la posición actual y mantener
+  reproduce desde ahí; soltar vuelve al punto cue. Reproduciendo, pulsar vuelve al cue y pausa.
+  Pulsar Play mientras se mantiene Cue sigue reproduciendo.
+- **PFL** (envío al Bus Cue) es otro control distinto ("Preescucha"). En Fase 1 el Bus Cue se
+  calcula y se mide en tests nativos, pero la salida física es solo Master (no hay segunda salida
+  hasta Fase 3).
+- Controles en porcentaje entero: fino = 1, grueso = 10. Búsqueda: fina = 1 s, gruesa = 10 s.
+
+### Hito 0: Estructura del proyecto [x]
+- [x] Skill del proyecto, `CLAUDE.md`, `plans.md`.
+- [x] Módulos `app`, `core-domain`, `core-audio`, `core-feedback`; `feature-hardware` reservado.
+- [x] Catálogo `libs.versions.toml`, `CMakeLists.txt` con Oboe vía Prefab.
+- [x] Esqueletos de clases y primer test de dominio.
+
+### Hito 1: El proyecto compila y los tests de dominio pasan [~]
+Tareas:
+- [x] Generar Gradle Wrapper (`gradle-wrapper.jar`) y fijar JDK de Android Studio.
+- [x] Instalar plataforma Android 36 (o ajustar `compileSdk` y AGP al SDK instalado).
+- [x] `./gradlew :core-domain:test` (13/13) y `./gradlew assembleDebug` en verde.
+- [x] `libdj_audio.so` en las 3 ABI y enlazada con `liboboe.so` (verificado con llvm-readelf).
+- [ ] Instalar en el teléfono: abre la Vista Normal (aún sin audio).
+Criterios de aceptación:
+- `assembleDebug` genera el APK con `libdj_audio.so` para arm64-v8a, armeabi-v7a y x86_64
+  (comprobar con el APK Analyzer o `unzip -l`).
+- `libdj_audio.so` enlaza con `liboboe.so` (Prefab funcionando).
+- Tests de `MixerReducerTest` pasan en PC sin emulador.
+- Con TalkBack activo se puede recorrer la pantalla inicial y cada elemento tiene etiqueta en español.
+
+### Hito 2: Dominio completo y testeado
+Tareas:
+- [ ] Completar `MixerReducer` para todas las `DjAction` y `EngineEvent` de Fase 1.
+- [ ] Cálculo de `FeedbackCue`: centro del crossfader (llegar a 50 o cruzarlo), topes 0/100,
+  pasos de 10% de volumen, quedan 30 s, acción rechazada (Play sin pista).
+- [ ] `DjActionDispatcher` thread-safe con `StateFlow` y oyentes.
+Criterios de aceptación:
+- Tests JUnit (mínimo): play/pausa sin pista se rechaza; volumen se limita a 0..100 y emite
+  `LimitReached`; crossfader de 45 a 55 emite `CrossfaderCentered`; `CenterCrossfader` deja 50;
+  flujo Cue completo (pulsar en pausa, soltar, pulsar reproduciendo); `TrackEndingSoon` se emite
+  una sola vez al cruzar 30 s restantes; `SeekBy` no sale de `0..duración`.
+- Cobertura del reducer ≥ 90% de ramas (informe de JaCoCo/Kover opcional).
+
+### Hito 3: Motor Oboe emitiendo sonido de prueba
+Tareas:
+- [ ] `AudioEngine::start/stop` abre stream Oboe de baja latencia (float, estéreo).
+- [ ] Tono de prueba de 440 Hz detrás de un flag de depuración.
+- [ ] Recuperación al desconectar audífonos (`onErrorAfterClose` → reabrir).
+- [ ] Puente JNI y `AudioEngineController.start()/stop()` ligados al ciclo de vida.
+Criterios de aceptación:
+- En dispositivo físico se oye el tono; `logcat` muestra latencia estimada, sample rate y burst.
+- Desconectar/conectar audífonos con cable o Bluetooth no deja la app muda.
+- Revisión: `onAudioReady` sin asignaciones, locks ni logs.
+
+### Hito 4: Decodificación y carga de pistas
+Tareas:
+- [ ] `TrackRepository`: listar audio de MediaStore (permiso `READ_MEDIA_AUDIO` /
+  `READ_EXTERNAL_STORAGE` ≤ API 32) y selector SAF (`ACTION_OPEN_DOCUMENT`) como alternativa.
+- [ ] `AudioDecoder` (NDK MediaCodec) a `PcmBuffer` float estéreo + remuestreo.
+- [ ] Carga en hilo aparte; intercambio atómico del buffer en el `Deck`; liberación fuera del
+  hilo de audio.
+- [ ] `EngineEvent.TrackLoaded/TrackLoadFailed` hacia el dispatcher.
+Criterios de aceptación:
+- Cargar un MP3, un WAV y un FLAC (44.1 y 48 kHz) en ambos decks sin bloquear la UI.
+- Archivo corrupto o demasiado largo: mensaje de error en live region, sin cierre de la app.
+- Cargar una pista nueva en un deck que suena no produce clics en el otro deck.
+
+### Hito 5: Reproducción y transporte
+Tareas:
+- [ ] `Deck::render`: Play/Pausa, posición, fin de pista.
+- [ ] Botón Cue (lógica CDJ descrita arriba) con rampas cortas (5 ms) para evitar clics.
+- [ ] Búsqueda fina/gruesa (`SeekBy`) y `SeekTo`.
+- [ ] Sondeo de posición cada 100 ms → `EngineEvent.PositionChanged`.
+Criterios de aceptación:
+- Play/Pausa responde en < 50 ms percibidos; sin clics al pausar, buscar ni soltar Cue.
+- Fin de pista: el deck pasa a pausa y emite `TrackEnded`.
+- Posición mostrada coincide con la audible (±100 ms).
+
+### Hito 6: Mezclador, volumen, crossfader y buses Master/Cue
+Tareas:
+- [ ] `Mixer::process` con curva de potencia constante y `ParamSmoother`.
+- [ ] Volumen por deck, master volume, PFL por deck hacia Bus Cue.
+- [ ] `OutputRouter` (Fase 1: Master estéreo).
+- [ ] Tests nativos del `Mixer` (GoogleTest en host o test instrumentado): crossfader 0 → solo A;
+  100 → solo B; 50 → ambos a −3 dB; PFL no depende del crossfader.
+Criterios de aceptación:
+- Mover crossfader de lado a lado con dos pistas sonando: sin saltos de volumen ni clics.
+- El Bus Cue contiene solo los decks con PFL (verificado en test).
+
+### Hito 7: Vista Normal accesible completa
+Tareas:
+- [ ] Pantalla con encabezados: Deck A, Mezclador, Deck B, Biblioteca.
+- [ ] Por deck: info (título, artista, transcurrido/restante), Play/Pausa, Cue (pulsar y
+  mantener, más alternativa de dos botones "Iniciar preescucha de cue" / "Volver al cue" para
+  lectores que no permiten mantener), retroceder/avanzar fino y grueso, `AccessibleStepControl`
+  de volumen, interruptor de preescucha (PFL).
+- [ ] Mezclador: `AccessibleStepControl` del crossfader con acciones "Centrar", "Todo a A",
+  "Todo a B".
+- [ ] Biblioteca: lista con "Cargar en Deck A" / "Cargar en Deck B" como botones y acciones
+  personalizadas.
+- [ ] Botón "Anunciar estado" y entrada al Modo Cabina.
+Criterios de aceptación (en dispositivo físico):
+- Con **TalkBack**: cargar 2 pistas, reproducir ambas, mezclar de A a B con el crossfader y
+  pausar, sin desactivar TalkBack y sin gestos de arrastre.
+- Lo mismo con **Jieshuo** o **SandFly** (al menos uno de los dos).
+- Teclas de volumen del teléfono sobre un control enfocado ajustan el valor (vía `setProgress`).
+- Fuente del sistema al 200% y modo oscuro: nada se corta ni se solapa.
+- Accessibility Scanner sin errores de etiqueta, contraste ni tamaño táctil.
+
+### Hito 8: Feedback háptico y TTS interno
+Tareas:
+- [ ] `HapticFeedbackManager`: patrones Play, Pausa, Cue, centro del crossfader, tope, paso 10%,
+  rechazo; ajuste para desactivar.
+- [ ] `VoiceFeedbackManager`: `QUEUE_FLUSH`, motor y voz en español, `SpeechOutput` intercambiable.
+- [ ] Frases de estado ("Deck A, reproduciendo, Nombre de la pista, quedan 1 minuto 20,
+  volumen 80") construidas con recursos de texto.
+- [ ] Alerta "Deck A: quedan 30 segundos" (solo si el deck está sonando por Master).
+Criterios de aceptación:
+- Con los ojos cerrados se distinguen al tacto: Play, Pausa, centro y tope.
+- El TTS nunca habla al mover volumen o crossfader paso a paso.
+- En Vista Normal con lector activo, el TTS interno no se solapa con el lector salvo petición
+  explícita.
+
+### Hito 9: Modo Cabina básico
+Tareas:
+- [ ] `BoothGestureInterpreter` (Kotlin puro, con tests JVM) para todos los gestos de la skill.
+- [ ] `BoothScreen`: 3 zonas, horizontal, pantalla encendida, restaurar orientación al salir.
+- [ ] Salidas seguras: 3 dedos 2 s, triple toque con 2 dedos, botón grande "Salir" visible si
+  `isTouchExplorationEnabled`.
+- [ ] Aviso al entrar si el lector está activo ("Pausa tu lector para usar gestos directos;
+  puedes salir con el botón Salir").
+Criterios de aceptación:
+- Tests del intérprete: toque vs mantener (umbral 300 ms), deslizar vertical da +/-1% cada
+  N px, cruce del 50% en franja inferior, doble toque centra, 3 dedos 2 s sale.
+- En dispositivo: con el lector pausado se mezcla una transición completa A→B solo con gestos.
+- Con el lector **activo** se puede salir siempre (botón enfocable y doble toque).
+- Volumen: vibración cada 10% y en topes; crossfader: vibración marcada en 50%.
+
+### Hito 10: Robustez y cierre de Fase 1
+Tareas:
+- [ ] Servicio en primer plano (`mediaPlayback`) para que el audio siga con pantalla apagada o
+  cortina de pantalla del lector.
+- [ ] Manejo de foco de audio (llamada entrante → pausar o atenuar, configurable).
+- [ ] Persistencia mínima de ajustes (háptica, TTS, sensibilidad de gestos) con DataStore.
+- [ ] Prueba de sesión de 30 minutos en dispositivo de gama media.
+Criterios de aceptación:
+- 30 min mezclando sin underruns audibles ni cierres (revisar `getXRunCount`).
+- Apagar pantalla con 2 decks sonando no corta el audio.
+- Checklist de auditoría de la skill completo para todos los módulos.
+
+---
+
+## Matriz de pruebas en dispositivo (Fase 1)
+- Dispositivo físico Android 10+ (gama media) y uno Android 14+.
+- Lectores: TalkBack (obligatorio), Jieshuo, SandFly.
+- Salidas: altavoz, audífonos con cable, Bluetooth (latencia alta: avisar), USB-C.
+- Formatos: MP3 CBR/VBR, WAV 16/24 bit, FLAC 16/24 bit; 44.1 y 48 kHz.

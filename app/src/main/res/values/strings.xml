@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DJ Accesible</string>
+
+    <!-- Encabezados -->
+    <string name="deck_title">Deck %1$s</string>
+    <string name="mixer_title">Mezclador</string>
+    <string name="library_title">Biblioteca</string>
+
+    <!-- Deck -->
+    <string name="deck_empty">Sin pista</string>
+    <string name="deck_loading">Cargando %1$s</string>
+    <string name="deck_load_failed">Error al cargar: %1$s</string>
+    <string name="deck_track_info">%1$s, %2$s. Transcurrido %3$s, quedan %4$s</string>
+    <string name="unknown_artist">Artista desconocido</string>
+    <string name="state_playing">Reproduciendo</string>
+    <string name="state_paused">En pausa</string>
+    <string name="state_cue_preview">Preescucha de cue</string>
+    <string name="action_play">Play Deck %1$s</string>
+    <string name="action_pause">Pausa Deck %1$s</string>
+    <string name="action_cue">Cue Deck %1$s</string>
+    <string name="action_cue_hint">fijar punto cue</string>
+    <string name="action_cue_preview_start">Preescuchar desde cue, Deck %1$s</string>
+    <string name="action_cue_preview_stop">Detener preescucha, Deck %1$s</string>
+    <string name="action_return_to_cue">Volver al cue, Deck %1$s</string>
+    <string name="action_seek_back_coarse">Retroceder 10 segundos</string>
+    <string name="action_seek_back_fine">Retroceder 1 segundo</string>
+    <string name="action_seek_fwd_fine">Avanzar 1 segundo</string>
+    <string name="action_seek_fwd_coarse">Avanzar 10 segundos</string>
+    <string name="pfl_label">Preescucha en audífonos, Deck %1$s</string>
+    <string name="volume_label">Volumen Deck %1$s</string>
+
+    <!-- Controles por pasos -->
+    <string name="percent_value">%1$d por ciento</string>
+    <string name="step_up">Subir %1$d</string>
+    <string name="step_down">Bajar %1$d</string>
+    <string name="step_up_desc">Subir %1$d por ciento, %2$s</string>
+    <string name="step_down_desc">Bajar %1$d por ciento, %2$s</string>
+
+    <!-- Crossfader -->
+    <string name="crossfader_label">Crossfader</string>
+    <string name="crossfader_center">Centro</string>
+    <string name="crossfader_full_a">Todo Deck A</string>
+    <string name="crossfader_full_b">Todo Deck B</string>
+    <string name="crossfader_toward_a">%1$d, más Deck A</string>
+    <string name="crossfader_toward_b">%1$d, más Deck B</string>
+    <string name="action_center_crossfader">Centrar</string>
+    <string name="action_full_a">Todo a A</string>
+    <string name="action_full_b">Todo a B</string>
+
+    <!-- General -->
+    <string name="action_announce_status">Anunciar estado</string>
+    <string name="action_enter_booth">Entrar al Modo Cabina</string>
+    <string name="action_exit_booth">Salir del Modo Cabina</string>
+    <string name="booth_reader_warning">Tu lector de pantalla está activo. Páusalo para usar los gestos directos o pulsa Salir.</string>
+    <string name="booth_zone_deck">Zona Deck %1$s. %2$s</string>
+    <string name="booth_zone_crossfader">Zona crossfader. %1$s</string>
+    <string name="engine_error">Problema con la salida de audio: %1$s</string>
+
+    <!-- Biblioteca -->
+    <string name="library_permission_needed">Para ver tu música, permite el acceso a los archivos de audio.</string>
+    <string name="action_grant_permission">Permitir acceso a la música</string>
+    <string name="library_empty">No se encontraron pistas MP3, WAV ni FLAC.</string>
+    <string name="library_count">%1$d pistas</string>
+    <string name="action_load_in">Cargar en %1$s</string>
+    <string name="action_load_in_desc">Cargar %1$s en Deck %2$s</string>
+
+    <!-- Voz (TTS interno) -->
+    <string name="tts_deck_status">Deck %1$s, %2$s, %3$s, quedan %4$s, volumen %5$d</string>
+    <string name="tts_deck_empty">Deck %1$s sin pista</string>
+    <string name="tts_crossfader">Crossfader %1$s</string>
+    <string name="tts_ending_soon">Deck %1$s: quedan 30 segundos</string>
+    <string name="tts_load_failed">Deck %1$s: no se pudo cargar la pista</string>
+    <string name="alert_track_loaded">Deck %1$s: pista cargada</string>
+
+    <!-- Tiempo hablado -->
+    <plurals name="minutes">
+        <item quantity="one">%d minuto</item>
+        <item quantity="other">%d minutos</item>
+    </plurals>
+    <plurals name="seconds">
+        <item quantity="one">%d segundo</item>
+        <item quantity="other">%d segundos</item>
+    </plurals>
+</resources>

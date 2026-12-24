@@ -1,0 +1,37 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(dj_audio LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# Oboe vía Prefab (dependencia com.google.oboe:oboe + buildFeatures.prefab = true).
+find_package(oboe REQUIRED CONFIG)
+
+add_library(dj_audio SHARED
+        jni_bridge.cpp
+        engine/AudioEngine.cpp
+        engine/Deck.cpp
+        engine/Mixer.cpp
+        engine/AudioDecoder.cpp
+        # Fase 2: añadir aquí los archivos de dsp/ (time-stretch, EQ, filtro, BPM).
+)
+
+target_include_directories(dj_audio PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/engine
+        ${CMAKE_CURRENT_SOURCE_DIR}/dsp
+)
+
+target_compile_options(dj_audio PRIVATE
+        -Wall -Wextra
+        -fno-exceptions
+        $<$<CONFIG:Debug>:-Werror>
+        $<$<CONFIG:Release>:-O3>
+)
+
+target_link_libraries(dj_audio
+        oboe::oboe
+        mediandk   # AMediaExtractor / AMediaCodec para MP3, WAV y FLAC
+        android
+        log
+)

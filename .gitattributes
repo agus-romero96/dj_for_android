@@ -1,0 +1,13 @@
+# Finales de línea LF en el repositorio (gradlew falla en Linux/macOS con CRLF).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binarios
+*.jar binary
+*.so binary
+*.png binary
+*.jpg binary
+*.wav binary
+*.mp3 binary
+*.flac binary

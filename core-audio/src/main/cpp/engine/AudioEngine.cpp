@@ -1,0 +1,172 @@
+#include "AudioEngine.h"
+
+#include <android/log.h>
+
+#include <algorithm>
+
+#define LOG_TAG "DjAudioEngine"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
+
+namespace dj {
+
+namespace {
+inline bool validDeck(int deck) { return deck >= 0 && deck < kNumDecks; }
+}  // namespace
+
+AudioEngine::AudioEngine() {
+    const size_t size = static_cast<size_t>(kMaxFramesPerCallback) * kChannelCount;
+    for (auto& scratch : mDeckScratch) scratch.assign(size, 0.0f);
+    mMasterBus.assign(size, 0.0f);
+    mCueBus.assign(size, 0.0f);
+}
+
+AudioEngine::~AudioEngine() { stop(); }
+
+bool AudioEngine::openStreamLocked() {
+    oboe::AudioStreamBuilder builder;
+    builder.setDirection(oboe::Direction::Output)
+            ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
+            ->setSharingMode(oboe::SharingMode::Exclusive)
+            ->setFormat(oboe::AudioFormat::Float)
+            ->setChannelCount(oboe::ChannelCount::Stereo)
+            ->setUsage(oboe::Usage::Media)
+            ->setContentType(oboe::ContentType::Music)
+            ->setDataCallback(this)
+            ->setErrorCallback(this);
+
+    const oboe::Result result = builder.openStream(mStream);
+    if (result != oboe::Result::OK) {
+        LOGE("No se pudo abrir el stream: %s", oboe::convertToText(result));
+        mStream.reset();
+        return false;
+    }
+    mStream->setBufferSizeInFrames(mStream->getFramesPerBurst() * 2);
+    mSampleRate.store(mStream->getSampleRate(), std::memory_order_relaxed);
+    LOGI("Stream abierto: %d Hz, burst %d, sharing %s", mStream->getSampleRate(),
+         mStream->getFramesPerBurst(), oboe::convertToText(mStream->getSharingMode()));
+    return true;
+}
+
+void AudioEngine::closeStreamLocked() {
+    if (mStream) {
+        mStream->stop();
+        mStream->close();
+        mStream.reset();
+    }
+}
+
+bool AudioEngine::start() {
+    std::lock_guard<std::mutex> lock(mControlMutex);
+    // TODO(Hito 3): tono de prueba, medición de latencia y ajuste dinámico del buffer (xruns).
+    if (mNeedsRestart.exchange(false)) closeStreamLocked();
+    if (!mStream && !openStreamLocked()) return false;
+    return mStream->requestStart() == oboe::Result::OK;
+}
+
+void AudioEngine::stop() {
+    std::lock_guard<std::mutex> lock(mControlMutex);
+    closeStreamLocked();
+}
+
+bool AudioEngine::loadTrack(int deck, int fd, int64_t offset, int64_t length, std::string& error) {
+    if (!validDeck(deck)) {
+        error = "Deck no válido";
+        return false;
+    }
+    auto buffer = std::make_unique<PcmBuffer>();
+    if (!mDecoder.decode(fd, offset, length, sampleRate(), *buffer, error)) return false;
+
+    std::lock_guard<std::mutex> lock(mControlMutex);
+    mDecks[deck].publishBuffer(buffer.get());
+    // TODO(Hito 4): liberar el buffer viejo solo cuando el hilo de audio ya no lo use.
+    mOwnedBuffers[deck] = std::move(buffer);
+    return true;
+}
+
+void AudioEngine::setPlaying(int deck, bool playing) {
+    if (validDeck(deck)) mDecks[deck].setPlaying(playing);
+}
+
+void AudioEngine::seekToMs(int deck, int64_t positionMs) {
+    if (!validDeck(deck)) return;
+    mDecks[deck].seekToFrame(std::max<int64_t>(0, positionMs) * sampleRate() / 1000);
+}
+
+void AudioEngine::setDeckGain(int deck, float gain) {
+    if (validDeck(deck)) mDecks[deck].setGain(std::clamp(gain, 0.0f, 1.0f));
+}
+
+void AudioEngine::setPfl(int deck, bool enabled) {
+    if (validDeck(deck)) mDecks[deck].setPfl(enabled);
+}
+
+void AudioEngine::setCrossfader(float position) {
+    mCrossfader.store(std::clamp(position, 0.0f, 1.0f), std::memory_order_relaxed);
+}
+
+void AudioEngine::setMasterGain(float gain) {
+    mMasterGain.store(std::clamp(gain, 0.0f, 1.0f), std::memory_order_relaxed);
+}
+
+void AudioEngine::setCueGain(float gain) {
+    mCueGain.store(std::clamp(gain, 0.0f, 1.0f), std::memory_order_relaxed);
+}
+
+int64_t AudioEngine::positionMs(int deck) const {
+    if (!validDeck(deck)) return 0;
+    const int32_t sr = sampleRate();
+    return sr > 0 ? mDecks[deck].positionFrames() * 1000 / sr : 0;
+}
+
+int64_t AudioEngine::durationMs(int deck) const {
+    if (!validDeck(deck) || !mOwnedBuffers[deck]) return 0;
+    return mOwnedBuffers[deck]->durationMs();
+}
+
+bool AudioEngine::hasEnded(int deck) const {
+    return validDeck(deck) && mDecks[deck].hasEnded();
+}
+
+// ------------------------------- Hilo de audio ---------------------------------------------
+// Prohibido aquí y en todo lo que se llame desde aquí: asignar memoria, locks, logs, JNI, E/S.
+
+oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* stream, void* audioData,
+                                                   int32_t numFrames) {
+    auto* out = static_cast<float*>(audioData);
+    const int32_t deviceChannels = stream->getChannelCount();
+
+    MixParams params;
+    for (int d = 0; d < kNumDecks; ++d) {
+        params.deckGain[d] = mDecks[d].gain();
+        params.deckPfl[d] = mDecks[d].pfl();
+    }
+    params.crossfader = mCrossfader.load(std::memory_order_relaxed);
+    params.masterGain = mMasterGain.load(std::memory_order_relaxed);
+    params.cueGain = mCueGain.load(std::memory_order_relaxed);
+    const OutputMode mode = mOutputMode.load(std::memory_order_relaxed);
+
+    // Procesar en bloques que caben en los buffers preasignados.
+    int32_t done = 0;
+    while (done < numFrames) {
+        const int32_t chunk = std::min(numFrames - done, kMaxFramesPerCallback);
+        const float* deckPtrs[kNumDecks];
+        for (int d = 0; d < kNumDecks; ++d) {
+            mDecks[d].render(mDeckScratch[d].data(), chunk);
+            deckPtrs[d] = mDeckScratch[d].data();
+        }
+        mMixer.process(deckPtrs, chunk, params, mMasterBus.data(), mCueBus.data());
+        routeOutput(mode, mMasterBus.data(), mCueBus.data(),
+                    out + static_cast<size_t>(done) * deviceChannels, chunk, deviceChannels);
+        done += chunk;
+    }
+    return oboe::DataCallbackResult::Continue;
+}
+
+void AudioEngine::onErrorAfterClose(oboe::AudioStream* /*stream*/, oboe::Result error) {
+    // Hilo de Oboe (no el de audio). Solo marcamos: el sondeo de Kotlin llama a start() de nuevo.
+    LOGE("Stream cerrado por error: %s", oboe::convertToText(error));
+    mNeedsRestart.store(true, std::memory_order_relaxed);
+}
+
+}  // namespace dj
