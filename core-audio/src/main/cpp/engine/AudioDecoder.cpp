@@ -11,7 +11,7 @@ bool AudioDecoder::decode(int fd, int64_t offset, int64_t length, int32_t target
     (void) out;
     // TODO(Hito 4): AMediaExtractor_setDataSourceFd -> AMediaCodec (PCM 16 bit o float)
     //   -> conversión a float estéreo -> oboe::resampler::MultiChannelResampler si hace falta.
-    error = "Decodificador no implementado (Hito 4)";
+    error = "La decodificación de audio todavía no está implementada.";
     return false;
 }
 

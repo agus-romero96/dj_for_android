@@ -10,6 +10,8 @@ import com.djaccesible.core.domain.FeedbackCue
 import com.djaccesible.core.domain.MixerState
 import com.djaccesible.core.domain.Track
 import com.djaccesible.core.domain.TransitionListener
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -49,7 +51,22 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
         if (feedback.isEmpty()) return@TransitionListener
         container.haptics.onFeedback(feedback)
         container.voice.onFeedback(after, feedback)
-        alertFor(feedback)?.let { msg -> _ui.update { it.copy(alert = msg) } }
+        alertFor(feedback)?.let(::showAlert)
+    }
+
+    private var alertJob: Job? = null
+
+    /**
+     * Las live regions solo se anuncian si el texto CAMBIA. Para que un aviso repetido
+     * (p. ej. el mismo error dos veces) se vuelva a decir, primero se vacía y luego se publica.
+     */
+    private fun showAlert(message: String) {
+        alertJob?.cancel()
+        alertJob = viewModelScope.launch {
+            _ui.update { it.copy(alert = null) }
+            delay(ALERT_RESET_MS)
+            _ui.update { it.copy(alert = message) }
+        }
     }
 
     init {
@@ -94,12 +111,16 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
         return feedback.firstNotNullOfOrNull { cue ->
             when (cue) {
                 is FeedbackCue.TrackLoaded -> app.getString(R.string.alert_track_loaded, cue.deck.name)
-                is FeedbackCue.TrackLoadFailed -> app.getString(R.string.deck_load_failed, cue.reason)
+                is FeedbackCue.TrackLoadFailed -> app.getString(R.string.alert_load_failed, cue.deck.name, cue.reason)
                 is FeedbackCue.TrackEndingSoon -> app.getString(R.string.tts_ending_soon, cue.deck.name)
                 is FeedbackCue.EngineProblem -> app.getString(R.string.engine_error, cue.reason)
                 else -> null
             }
         }
+    }
+
+    private companion object {
+        const val ALERT_RESET_MS = 150L
     }
 
     override fun onCleared() {

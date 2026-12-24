@@ -6,6 +6,11 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Corregido
+- Los avisos (pista cargada, error de carga, quedan 30 s) no se anunciaban si la live region
+  había salido de la pantalla: ahora está fija sobre la lista y se re-anuncia aunque se repita.
+  El aviso de error indica qué deck falló.
+
 ### Añadido (Fase 1, Hito 0: estructura base)
 - Proyecto multimódulo: `app`, `core-domain`, `core-audio`, `core-feedback`
   (`feature-hardware` reservado para Fase 4).

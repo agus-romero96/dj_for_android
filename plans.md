@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 en curso (compila y tests en verde; falta prueba en teléfono).
+Estado: Fase 1, Hito 1 completado. Siguiente: simplificar la Vista Normal y Hito 2.
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -65,13 +65,14 @@ Decisiones de diseño de la Fase 1:
 - [x] Catálogo `libs.versions.toml`, `CMakeLists.txt` con Oboe vía Prefab.
 - [x] Esqueletos de clases y primer test de dominio.
 
-### Hito 1: El proyecto compila y los tests de dominio pasan [~]
+### Hito 1: El proyecto compila y los tests de dominio pasan [x]
 Tareas:
 - [x] Generar Gradle Wrapper (`gradle-wrapper.jar`) y fijar JDK de Android Studio.
 - [x] Instalar plataforma Android 36 (o ajustar `compileSdk` y AGP al SDK instalado).
 - [x] `./gradlew :core-domain:test` (13/13) y `./gradlew assembleDebug` en verde.
 - [x] `libdj_audio.so` en las 3 ABI y enlazada con `liboboe.so` (verificado con llvm-readelf).
-- [ ] Instalar en el teléfono: abre la Vista Normal (aún sin audio).
+- [x] Instalar en el teléfono: abre la Vista Normal (aún sin audio). Probado con SandFly en
+  JDY-LX3 (Android 14): etiquetas en español, biblioteca visible, avisos de error anunciados.
 Criterios de aceptación:
 - `assembleDebug` genera el APK con `libdj_audio.so` para arm64-v8a, armeabi-v7a y x86_64
   (comprobar con el APK Analyzer o `unzip -l`).

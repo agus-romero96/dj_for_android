@@ -70,11 +70,14 @@ fun NormalScreen(
     onEnterBooth: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+      Column(modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
+        // Fuera de la lista a propósito: un item de LazyColumn que sale de pantalla deja de existir
+        // y su live region ya no se anuncia (fallo visto en dispositivo con TalkBack).
+        AlertRegion(ui.alert)
         LazyColumn(
-            modifier = Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "alert") { AlertRegion(ui.alert) }
             item(key = "deckA") { DeckPanel(mixer.deckA, phrases, onAction) }
             item(key = "mixer") { MixerPanel(mixer, phrases, onAction, onEnterBooth) }
             item(key = "deckB") { DeckPanel(mixer.deckB, phrases, onAction) }
@@ -99,14 +102,19 @@ fun NormalScreen(
                 }
             }
         }
+      }
     }
 }
 
-/** Avisos importantes (pista cargada, error, quedan 30 s). Live region educada: lo dice el lector. */
+/**
+ * Avisos importantes (pista cargada, error, quedan 30 s). Live region educada: lo dice el lector.
+ * Siempre compuesta (fija sobre la lista). Sin aviso no ocupa sitio ni recibe foco.
+ */
 @Composable
 private fun AlertRegion(alert: String?) {
+    if (alert.isNullOrEmpty()) return
     Text(
-        text = alert.orEmpty(),
+        text = alert,
         modifier = Modifier
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Polite },
