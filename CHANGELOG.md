@@ -6,6 +6,10 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido (Hito 2)
+- 21 tests nuevos del reducer y del dispatcher (37 en total) y Kover con regla de cobertura
+  mínima del 90% de ramas en `core-domain` (actual: 96%).
+
 ### Cambiado
 - Vista Normal simplificada: de ~41 a ~17 paradas de foco en la pantalla Mezcla. Pestañas
   Mezcla / Biblioteca y botón Modo Cabina en la barra superior. Volumen, posición y crossfader

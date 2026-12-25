@@ -21,6 +21,7 @@ responde en español, texto plano, listas cortas, sin tablas largas.
 
 ## Comandos
 - Tests de dominio (sin dispositivo): `./gradlew :core-domain:test`
+- Cobertura del dominio (mínimo 90% de ramas): `./gradlew :core-domain:koverVerify`
 - Compilar todo: `./gradlew assembleDebug`
 - Instalar en el teléfono: `./gradlew :app:installDebug`
 - Lint: `./gradlew lint`

@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Siguiente: Hito 2.
+Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hito 2 completado. Siguiente: diseño de Hitos 3 y 4 (pendiente de visto bueno).
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -80,18 +80,19 @@ Criterios de aceptación:
 - Tests de `MixerReducerTest` pasan en PC sin emulador.
 - Con TalkBack activo se puede recorrer la pantalla inicial y cada elemento tiene etiqueta en español.
 
-### Hito 2: Dominio completo y testeado
+### Hito 2: Dominio completo y testeado [x]
 Tareas:
-- [ ] Completar `MixerReducer` para todas las `DjAction` y `EngineEvent` de Fase 1.
-- [ ] Cálculo de `FeedbackCue`: centro del crossfader (llegar a 50 o cruzarlo), topes 0/100,
+- [x] Completar `MixerReducer` para todas las `DjAction` y `EngineEvent` de Fase 1.
+- [x] Cálculo de `FeedbackCue`: centro del crossfader (llegar a 50 o cruzarlo), topes 0/100,
   pasos de 10% de volumen, quedan 30 s, acción rechazada (Play sin pista).
-- [ ] `DjActionDispatcher` thread-safe con `StateFlow` y oyentes.
+- [x] `DjActionDispatcher` thread-safe con `StateFlow` y oyentes.
 Criterios de aceptación:
 - Tests JUnit (mínimo): play/pausa sin pista se rechaza; volumen se limita a 0..100 y emite
   `LimitReached`; crossfader de 45 a 55 emite `CrossfaderCentered`; `CenterCrossfader` deja 50;
   flujo Cue completo (pulsar en pausa, soltar, pulsar reproduciendo); `TrackEndingSoon` se emite
   una sola vez al cruzar 30 s restantes; `SeekBy` no sale de `0..duración`.
-- Cobertura del reducer ≥ 90% de ramas (informe de JaCoCo/Kover opcional).
+- Cobertura del reducer ≥ 90% de ramas. Resultado: 37 tests, 96% de ramas en el dominio
+  (`./gradlew :core-domain:koverVerify` falla si baja de 90%).
 
 ### Hito 3: Motor Oboe emitiendo sonido de prueba
 Tareas:
