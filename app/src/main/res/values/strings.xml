@@ -11,7 +11,8 @@
     <string name="deck_empty">Sin pista</string>
     <string name="deck_loading">Cargando %1$s</string>
     <string name="deck_load_failed">Error al cargar: %1$s</string>
-    <string name="deck_track_info">%1$s, %2$s. Transcurrido %3$s, quedan %4$s</string>
+    <string name="deck_heading">Deck %1$s: %2$s</string>
+    <string name="deck_track_summary">%1$s, %2$s. Quedan %3$s</string>
     <string name="unknown_artist">Artista desconocido</string>
     <string name="state_playing">Reproduciendo</string>
     <string name="state_paused">En pausa</string>
@@ -29,11 +30,16 @@
     <string name="action_seek_fwd_coarse">Avanzar 10 segundos</string>
     <string name="pfl_label">Preescucha en audífonos, Deck %1$s</string>
     <string name="volume_label">Volumen Deck %1$s</string>
+    <string name="position_label">Posición Deck %1$s</string>
+    <string name="position_value">Transcurrido %1$s, quedan %2$s</string>
+    <string name="action_seek_start">Ir al inicio</string>
+    <string name="more_options_deck">Más opciones, Deck %1$s</string>
+    <string name="more_options_mixer">Más opciones del mezclador</string>
+    <string name="state_expanded">Desplegado</string>
+    <string name="state_collapsed">Plegado</string>
 
     <!-- Controles por pasos -->
     <string name="percent_value">%1$d por ciento</string>
-    <string name="step_up">Subir %1$d</string>
-    <string name="step_down">Bajar %1$d</string>
     <string name="step_up_desc">Subir %1$d por ciento, %2$s</string>
     <string name="step_down_desc">Bajar %1$d por ciento, %2$s</string>
 
@@ -50,7 +56,9 @@
 
     <!-- General -->
     <string name="action_announce_status">Anunciar estado</string>
-    <string name="action_enter_booth">Entrar al Modo Cabina</string>
+    <string name="action_enter_booth">Modo Cabina</string>
+    <string name="tab_mix">Mezcla</string>
+    <string name="tab_library">Biblioteca</string>
     <string name="action_exit_booth">Salir del Modo Cabina</string>
     <string name="booth_reader_warning">Tu lector de pantalla está activo. Páusalo para usar los gestos directos o pulsa Salir.</string>
     <string name="booth_zone_deck">Zona Deck %1$s. %2$s</string>
@@ -62,8 +70,11 @@
     <string name="action_grant_permission">Permitir acceso a la música</string>
     <string name="library_empty">No se encontraron pistas MP3, WAV ni FLAC.</string>
     <string name="library_count">%1$d pistas</string>
-    <string name="action_load_in">Cargar en %1$s</string>
+    <string name="track_row">%1$s, %2$s, %3$s</string>
+    <string name="load_dialog_title">Cargar %1$s</string>
+    <string name="action_load_deck">Cargar en Deck %1$s</string>
     <string name="action_load_in_desc">Cargar %1$s en Deck %2$s</string>
+    <string name="action_cancel">Cancelar</string>
 
     <!-- Voz (TTS interno) -->
     <string name="tts_deck_status">Deck %1$s, %2$s, %3$s, quedan %4$s, volumen %5$d</string>

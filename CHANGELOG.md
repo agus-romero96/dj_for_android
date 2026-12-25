@@ -6,6 +6,14 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Cambiado
+- Vista Normal simplificada: de ~41 a ~17 paradas de foco en la pantalla Mezcla. Pestañas
+  Mezcla / Biblioteca y botón Modo Cabina en la barra superior. Volumen, posición y crossfader
+  son un solo nodo ajustable; los botones finos pasan a "Más opciones". Preescucha siempre visible.
+- El gesto de ajuste del lector mueve de 10 en 10 cayendo en múltiplos de 10 (el crossfader cae
+  exacto en el centro). Nuevo `ControlSteps.snapToCoarse` con tests.
+- Biblioteca: una parada por canción con diálogo "Cargar en Deck A / B / Cancelar".
+
 ### Corregido
 - Los avisos (pista cargada, error de carga, quedan 30 s) no se anunciaban si la live region
   había salido de la pantalla: ahora está fija sobre la lista y se re-anuncia aunque se repita.

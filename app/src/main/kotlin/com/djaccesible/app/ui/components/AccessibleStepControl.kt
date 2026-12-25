@@ -2,8 +2,8 @@ package com.djaccesible.app.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -26,19 +27,67 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.djaccesible.app.R
 import com.djaccesible.core.domain.ControlSteps
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
-/** Acción extra (p. ej. "Centrar"): aparece como acción de accesibilidad Y como botón visible. */
+/** Acción con nombre: aparece como acción de accesibilidad y, en "Más opciones", como botón visible. */
 data class StepExtraAction(val label: String, val onInvoke: () -> Unit)
 
 /**
- * Sustituto accesible de un slider. Regla del proyecto: nunca un slider de arrastre como único control.
- * - Nodo principal: rol de barra ajustable (progressBarRangeInfo + setProgress). Deslizar arriba/abajo
- *   con TalkBack o las teclas de volumen mueven 10% (steps = 9).
- * - Acciones personalizadas: ±1, ±10 y extras.
- * - Botones visibles equivalentes para lectores que no exponen bien las acciones.
+ * Nodo ajustable genérico: UNA sola parada para el lector.
+ * - Gesto de ajuste del lector / teclas de volumen -> [onStep] con dirección +1 o -1.
+ * - Un lector que fija un valor exacto (ACTION_SET_PROGRESS lejano) -> [onSetFraction].
+ * - [actions] van al menú de acciones del lector.
+ *
+ * Compose traduce el gesto de ajuste en setProgress(actual ± rango/(steps+1)); por eso un salto
+ * del tamaño de [steps] se interpreta como "un paso" y no como un valor absoluto.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AdjustableControl(
+    label: String,
+    valueText: String,
+    fraction: Float,
+    steps: Int,
+    onStep: (direction: Int) -> Unit,
+    onSetFraction: (Float) -> Unit,
+    actions: List<StepExtraAction>,
+    modifier: Modifier = Modifier,
+    isHeading: Boolean = false,
+) {
+    val stepFraction = 1f / (steps + 1)
+    val current = fraction.coerceIn(0f, 1f)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(vertical = 4.dp)
+            .clearAndSetSemantics {
+                contentDescription = label
+                stateDescription = valueText
+                if (isHeading) heading()
+                progressBarRangeInfo = ProgressBarRangeInfo(current = current, range = 0f..1f, steps = steps)
+                setProgress { target ->
+                    val delta = target - current
+                    when {
+                        delta == 0f -> Unit
+                        abs(delta) <= stepFraction * 1.5f -> onStep(delta.sign.toInt())
+                        else -> onSetFraction(target.coerceIn(0f, 1f))
+                    }
+                    true
+                }
+                customActions = actions.map { CustomAccessibilityAction(it.label) { it.onInvoke(); true } }
+            },
+    ) {
+        Text("$label: $valueText", style = MaterialTheme.typography.titleMedium)
+        LinearProgressIndicator(progress = { current }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+    }
+}
+
+/**
+ * Control en porcentaje (volumen, crossfader). El gesto mueve de 10 en 10 cayendo siempre en
+ * múltiplos de 10 (crossfader en 45 -> 50, exacto en el centro). Acciones: ±1 y ±10 + [extraActions].
+ */
 @Composable
 fun AccessibleStepControl(
     label: String,
@@ -47,67 +96,46 @@ fun AccessibleStepControl(
     onAdjust: (deltaPercent: Int) -> Unit,
     modifier: Modifier = Modifier,
     extraActions: List<StepExtraAction> = emptyList(),
+    isHeading: Boolean = false,
 ) {
-    val fine = ControlSteps.FINE
-    val coarse = ControlSteps.COARSE
-    val upFine = stringResource(R.string.step_up, fine)
-    val downFine = stringResource(R.string.step_down, fine)
-    val upCoarse = stringResource(R.string.step_up, coarse)
-    val downCoarse = stringResource(R.string.step_down, coarse)
-
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clearAndSetSemantics {
-                    contentDescription = label
-                    stateDescription = valueText
-                    progressBarRangeInfo = ProgressBarRangeInfo(
-                        current = valuePercent / 100f,
-                        range = 0f..1f,
-                        steps = 9,
-                    )
-                    setProgress { target ->
-                        onAdjust((target * 100).roundToInt() - valuePercent)
-                        true
-                    }
-                    customActions = listOf(
-                        CustomAccessibilityAction(upFine) { onAdjust(fine); true },
-                        CustomAccessibilityAction(downFine) { onAdjust(-fine); true },
-                        CustomAccessibilityAction(upCoarse) { onAdjust(coarse); true },
-                        CustomAccessibilityAction(downCoarse) { onAdjust(-coarse); true },
-                    ) + extraActions.map { CustomAccessibilityAction(it.label) { it.onInvoke(); true } }
-                },
-        ) {
-            Text("$label: $valueText", style = MaterialTheme.typography.titleMedium)
-            LinearProgressIndicator(
-                progress = { valuePercent / 100f },
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            )
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StepButton("−$coarse", stringResource(R.string.step_down_desc, coarse, label)) { onAdjust(-coarse) }
-            StepButton("−$fine", stringResource(R.string.step_down_desc, fine, label)) { onAdjust(-fine) }
-            StepButton("+$fine", stringResource(R.string.step_up_desc, fine, label)) { onAdjust(fine) }
-            StepButton("+$coarse", stringResource(R.string.step_up_desc, coarse, label)) { onAdjust(coarse) }
-            extraActions.forEach { action ->
-                OutlinedButton(onClick = action.onInvoke, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(action.label)
-                }
-            }
-        }
-    }
+    AdjustableControl(
+        label = label,
+        valueText = valueText,
+        fraction = valuePercent / 100f,
+        steps = ControlSteps.MAX_PERCENT / ControlSteps.COARSE - 1,
+        onStep = { direction ->
+            val target = ControlSteps.snapToCoarse(valuePercent, direction)
+            // En el tope se envía igualmente el paso para que el reducer avise del límite.
+            onAdjust(if (target != valuePercent) target - valuePercent else direction * ControlSteps.COARSE)
+        },
+        onSetFraction = { onAdjust((it * 100).roundToInt() - valuePercent) },
+        actions = percentStepActions(label, onAdjust) + extraActions,
+        modifier = modifier,
+        isHeading = isHeading,
+    )
 }
 
 @Composable
-private fun StepButton(text: String, description: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .semantics { contentDescription = description },
-    ) {
-        Text(text)
+fun percentStepActions(label: String, onAdjust: (Int) -> Unit): List<StepExtraAction> {
+    val fine = ControlSteps.FINE
+    val coarse = ControlSteps.COARSE
+    return listOf(
+        StepExtraAction(stringResource(R.string.step_up_desc, fine, label)) { onAdjust(fine) },
+        StepExtraAction(stringResource(R.string.step_down_desc, fine, label)) { onAdjust(-fine) },
+        StepExtraAction(stringResource(R.string.step_up_desc, coarse, label)) { onAdjust(coarse) },
+        StepExtraAction(stringResource(R.string.step_down_desc, coarse, label)) { onAdjust(-coarse) },
+    )
+}
+
+/** Botones visibles equivalentes a las acciones (se muestran dentro de "Más opciones"). */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ActionButtons(actions: List<StepExtraAction>, modifier: Modifier = Modifier) {
+    FlowRow(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        actions.forEach { action ->
+            OutlinedButton(onClick = action.onInvoke, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(action.label)
+            }
+        }
     }
 }

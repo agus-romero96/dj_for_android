@@ -32,5 +32,7 @@ responde en español, texto plano, listas cortas, sin tablas largas.
 - Versiones solo en `gradle/libs.versions.toml`.
 - Nada de `android.*` en `core-domain`.
 - Nada de asignaciones, locks, logs ni JNI en el callback de audio.
-- Toda acción personalizada de accesibilidad tiene un botón visible equivalente.
+- Toda acción personalizada de accesibilidad tiene un botón visible equivalente (puede estar en
+  "Más opciones").
+- Pocas paradas de foco: ~7 por deck y 2 en el mezclador en la pantalla Mezcla.
 - El TTS interno nunca anuncia micro-movimientos.

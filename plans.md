@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 completado. Siguiente: simplificar la Vista Normal y Hito 2.
+Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Siguiente: Hito 2.
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -140,17 +140,18 @@ Criterios de aceptación:
 - El Bus Cue contiene solo los decks con PFL (verificado en test).
 
 ### Hito 7: Vista Normal accesible completa
+Diseño acordado (2026-12-24, tras probar con SandFly): pocas paradas de foco.
 Tareas:
-- [ ] Pantalla con encabezados: Deck A, Mezclador, Deck B, Biblioteca.
-- [ ] Por deck: info (título, artista, transcurrido/restante), Play/Pausa, Cue (pulsar y
-  mantener, más alternativa de dos botones "Iniciar preescucha de cue" / "Volver al cue" para
-  lectores que no permiten mantener), retroceder/avanzar fino y grueso, `AccessibleStepControl`
-  de volumen, interruptor de preescucha (PFL).
-- [ ] Mezclador: `AccessibleStepControl` del crossfader con acciones "Centrar", "Todo a A",
-  "Todo a B".
-- [ ] Biblioteca: lista con "Cargar en Deck A" / "Cargar en Deck B" como botones y acciones
-  personalizadas.
-- [ ] Botón "Anunciar estado" y entrada al Modo Cabina.
+- [x] Barra superior con "Modo Cabina" y pestañas Mezcla / Biblioteca.
+- [x] Mezcla, por deck: encabezado con info, Play/Pausa, Cue (pulsar y mantener; con lector,
+  doble toque = fijar cue), Volumen ajustable, Posición ajustable, Preescucha (siempre visible),
+  "Más opciones" (preescuchar desde cue, volver al cue, búsqueda fina/gruesa, ajuste fino).
+- [x] Mezclador: Crossfader ajustable como encabezado (gesto de 10 en 10 cayendo en 50) con
+  acciones Centrar / Todo a A / Todo a B; "Más opciones" con Anunciar estado y botones.
+- [x] Biblioteca: una parada por canción, diálogo Cargar en A / B / Cancelar, vuelve a Mezcla.
+- [x] Probado con SandFly (JDY-LX3, Android 14): navegación, crossfader cae en 50, carga desde
+  Biblioteca vuelve a Mezcla y anuncia el aviso.
+- [ ] Probar con TalkBack (y Jieshuo) cuando haya audio real (criterios abajo).
 Criterios de aceptación (en dispositivo físico):
 - Con **TalkBack**: cargar 2 pistas, reproducir ambas, mezclar de A a B con el crossfader y
   pausar, sin desactivar TalkBack y sin gestos de arrastre.

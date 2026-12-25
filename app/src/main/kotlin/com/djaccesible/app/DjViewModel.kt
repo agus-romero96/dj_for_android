@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.djaccesible.app.feedback.AndroidFeedbackPhrases
 import com.djaccesible.core.audio.AudioEngineController
+import com.djaccesible.core.domain.DeckId
 import com.djaccesible.core.domain.DjAction
 import com.djaccesible.core.domain.FeedbackCue
 import com.djaccesible.core.domain.MixerState
@@ -20,6 +21,9 @@ import kotlinx.coroutines.launch
 
 enum class Screen { NORMAL, BOOTH }
 
+/** Pestañas de la Vista Normal. */
+enum class MainTab { MIX, LIBRARY }
+
 sealed interface LibraryState {
     data object NeedsPermission : LibraryState
     data object Loading : LibraryState
@@ -28,6 +32,7 @@ sealed interface LibraryState {
 
 data class UiState(
     val screen: Screen = Screen.NORMAL,
+    val tab: MainTab = MainTab.MIX,
     val library: LibraryState = LibraryState.NeedsPermission,
     /** Último aviso importante. La Vista Normal lo muestra en una live region (lo dice el lector). */
     val alert: String? = null,
@@ -93,6 +98,14 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
     fun setScreen(screen: Screen) {
         _ui.update { it.copy(screen = screen) }
         updateVoicePolicy()
+    }
+
+    fun setTab(tab: MainTab) = _ui.update { it.copy(tab = tab) }
+
+    /** Desde la Biblioteca: carga y vuelve a Mezcla (el aviso "pista cargada" lo dirá el lector). */
+    fun loadTrack(deck: DeckId, track: Track) {
+        onAction(DjAction.LoadTrack(deck, track))
+        setTab(MainTab.MIX)
     }
 
     fun setScreenReaderActive(active: Boolean) {

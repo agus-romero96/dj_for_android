@@ -55,6 +55,8 @@ class MainActivity : ComponentActivity() {
                         ui = ui,
                         phrases = viewModel.phrases,
                         onAction = viewModel::onAction,
+                        onTabSelected = viewModel::setTab,
+                        onLoadTrack = viewModel::loadTrack,
                         onRequestPermission = { launcher.launch(permission) },
                         onEnterBooth = { viewModel.setScreen(Screen.BOOTH) },
                     )

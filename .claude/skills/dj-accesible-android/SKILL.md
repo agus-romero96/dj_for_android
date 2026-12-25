@@ -55,11 +55,22 @@ app ──► core-domain   (Kotlin puro)
    básica, ajustes y salida del Modo Cabina deben funcionar con TalkBack, Jieshuo o SandFly activo.
 2. **Solo semántica estándar de Android** (`AccessibilityNodeInfo` vía Compose `semantics`).
    Jieshuo y SandFly no leen APIs privadas de TalkBack: si funciona solo en TalkBack, está mal.
-3. **Cada acción personalizada de accesibilidad tiene también un botón visible equivalente.**
-   Algunos lectores exponen mal los menús de acciones; el botón es la red de seguridad.
-4. **Sin sliders de arrastre como único control.** Volumen, crossfader y posición usan
-   `AccessibleStepControl`: botones paso fino (1%) y grueso (10%), `stateDescription`,
-   `progressBarRangeInfo`, `setProgress` y `customActions` ("Subir 10%", "Centrar", …).
+3. **Cada acción personalizada de accesibilidad tiene también un botón visible equivalente**,
+   pero puede vivir dentro de "Más opciones" (desplegable). Algunos lectores exponen mal los
+   menús de acciones; el botón es la red de seguridad. (Verificado: SandFly ejecuta bien el
+   gesto de ajuste y el menú de acciones.)
+4. **Sin sliders de arrastre como único control.** Volumen, crossfader y posición son UN nodo
+   ajustable (`AdjustableControl` / `AccessibleStepControl`): `progressBarRangeInfo` +
+   `setProgress` + `customActions`. El gesto de ajuste del lector (y las teclas de volumen) mueve
+   **de 10 en 10 cayendo en múltiplos de 10** (`ControlSteps.snapToCoarse`: crossfader 45 → 50);
+   ±1 va en acciones. Posición: gesto = ±10 s; ±1 s e "Ir al inicio" en acciones.
+5. **Pocas paradas de foco.** Cada flick a la derecha cuesta. Pantalla Mezcla: ~7 paradas por
+   deck (encabezado con info, Play, Cue, Volumen, Posición, Preescucha, Más opciones) y 2 en el
+   mezclador (Crossfader como encabezado, Más opciones). Antes de añadir un control visible
+   fuera de "Más opciones", justificar que se usa al mezclar en vivo. Preescucha siempre fuera.
+6. **Navegación**: barra superior con "Modo Cabina" + pestañas `Mezcla` / `Biblioteca`.
+   En Biblioteca cada canción es una parada; doble toque abre diálogo Cargar en A / B / Cancelar,
+   y al cargar se vuelve a Mezcla. Atajo: acciones "Cargar en Deck A/B" sobre la canción.
 
 ### Checklist por componente Compose
 - `contentDescription` o texto visible **en español**, corto, sin la palabra "botón" (el lector ya
@@ -74,10 +85,14 @@ app ──► core-domain   (Kotlin puro)
 - Cambios asíncronos importantes (pista cargada, error) en un nodo con
   `liveRegion = LiveRegionMode.Polite`. **No usar `announceForAccessibility`** (obsoleto en API 36).
   La posición de reproducción **no** va en live region (hablaría cada segundo).
+- **La live region nunca dentro de un `LazyColumn`**: si sale de pantalla deja de existir y no se
+  anuncia (fallo real visto con SandFly). Además, para re-anunciar un aviso repetido, vaciar el
+  texto y volver a ponerlo (`DjViewModel.showAlert`).
 - Objetivo táctil mínimo 48×48 dp; contraste AA (4.5:1); funcionar con fuente al 200%.
 - Orden de foco lógico: Deck A → Mezclador → Deck B → Biblioteca. Usar `traversalIndex` solo si
   el orden visual no basta.
 - Nada de información solo por color ni por posición.
+- Tiempos para lectores en formato hablado ("3 minutos 25 segundos"), nunca "3:25".
 
 ### Feedback
 - **Háptica** (`HapticFeedbackManager`): patrones distintos y reconocibles para Play, Pausa,
