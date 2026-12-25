@@ -151,6 +151,32 @@ class MixerReducerExtraTest {
     }
 
     @Test
+    fun `load lock rechaza cargar en un deck que esta sonando`() {
+        val other = track.copy(id = "2", title = "Otra")
+        val t = MixerReducer.reduce(playing(), DjAction.LoadTrack(DeckId.A, other))
+        assertEquals(track, t.state.deckA.track)
+        assertTrue(t.state.deckA.isPlaying)
+        assertEquals(listOf(FeedbackCue.ActionRejected(RejectReason.DECK_PLAYING, DeckId.A)), t.feedback)
+    }
+
+    @Test
+    fun `load lock tambien protege la preescucha de cue`() {
+        val previewing = MixerReducer.reduce(ready(), DjAction.CuePressed(DeckId.A)).state
+        val t = MixerReducer.reduce(previewing, DjAction.LoadTrack(DeckId.A, track.copy(id = "2")))
+        assertEquals(listOf(FeedbackCue.ActionRejected(RejectReason.DECK_PLAYING, DeckId.A)), t.feedback)
+    }
+
+    @Test
+    fun `se puede cargar en un deck en pausa, cargando o en el otro deck mientras suena`() {
+        val other = track.copy(id = "2", title = "Otra")
+        assertEquals(other, MixerReducer.reduce(ready(), DjAction.LoadTrack(DeckId.A, other)).state.deckA.track)
+        assertEquals(other, MixerReducer.reduce(loading(), DjAction.LoadTrack(DeckId.A, other)).state.deckA.track)
+        val bWhileAPlays = MixerReducer.reduce(playing(DeckId.A), DjAction.LoadTrack(DeckId.B, other))
+        assertEquals(LoadStatus.Loading, bWhileAPlays.state.deckB.loadStatus)
+        assertTrue(bWhileAPlays.feedback.isEmpty())
+    }
+
+    @Test
     fun `salida reiniciada vuelve a running y avisa`() {
         val failed = MixerReducer.reduce(MixerState(), EngineEvent.EngineFailed("x")).state
         val t = MixerReducer.reduce(failed, EngineEvent.OutputRestarted)

@@ -6,6 +6,14 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido (Hito 4)
+- Decodificación de MP3, WAV y FLAC con el MediaCodec del sistema a int16 estéreo 48 kHz
+  (~11 MB por minuto), con remuestreo propio y conversión a float al vuelo en el deck.
+- Load Lock: no se carga en un deck que suena; aviso "Deck A está sonando, páusalo primero".
+- Las acciones rechazadas (sin pista, cargando, deck sonando) ahora se anuncian, no solo vibran.
+- Cancelación de una carga en curso si se pide otra en el mismo deck; cambio de pista seguro.
+- Tests instrumentados de decodificación (9 casos) y generador de audios de prueba.
+
 ### Añadido (Hito 3)
 - Motor a 48000 Hz fijos (Oboe convierte si el dispositivo usa otra frecuencia).
 - Tono de prueba de 440 Hz en el Bus Master (`DjAction.SetTestTone`) e información del motor

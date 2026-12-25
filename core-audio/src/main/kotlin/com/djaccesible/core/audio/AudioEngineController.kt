@@ -36,6 +36,7 @@ class AudioEngineController(
     /** Para no repetir "Salida de audio cambiada" si la salida se reabre varias veces seguidas. */
     private var lastRestartNoticeMs = 0L
     private var lastRestartMs = 0L
+    private val loadJobs = mutableMapOf<DeckId, Job>()
 
     private val _engineInfo = MutableStateFlow<EngineInfo?>(null)
     /** Diagnóstico del motor (se refresca cada segundo). null = sin salida de audio. */
@@ -70,7 +71,10 @@ class AudioEngineController(
 
     override fun onTransition(before: MixerState, after: MixerState, cause: Any, feedback: List<FeedbackCue>) {
         if (handle == 0L) return
-        if (cause is DjAction.LoadTrack) loadTrack(cause)
+        // Solo si el reducer aceptó la carga (Load Lock puede rechazarla).
+        if (cause is DjAction.LoadTrack && after.deck(cause.deck).let { it.loadStatus == LoadStatus.Loading && it.track == cause.track }) {
+            loadTrack(cause)
+        }
         // La posición solo se empuja cuando la decide el usuario, nunca por el sondeo.
         positionChangeTarget(cause)?.let { deck ->
             NativeAudioBridge.nativeSeekTo(handle, deck.index, after.deck(deck).positionMs)
@@ -109,14 +113,21 @@ class AudioEngineController(
     }
 
     private fun loadTrack(action: DjAction.LoadTrack) {
-        scope.launch {
+        // Una carga nueva en el mismo deck cancela la anterior (la nativa aborta por su token).
+        loadJobs.remove(action.deck)?.cancel()
+        NativeAudioBridge.nativeCancelLoad(handle, action.deck.index)
+        loadJobs[action.deck] = scope.launch {
             val error = withContext(Dispatchers.IO) {
                 runCatching {
                     sourceOpener.withSource(action.track.uri) { src ->
                         NativeAudioBridge.nativeLoadTrack(handle, action.deck.index, src.fd, src.offset, src.length)
                     }
-                }.getOrElse { it.message ?: "Error al abrir el archivo" }
+                }.getOrElse { it.message ?: "No se pudo abrir el archivo." }
             }
+            if (error == NativeAudioBridge.LOAD_CANCELLED) return@launch
+            // Si mientras tanto se pidió otra pista para este deck, este resultado ya no vale.
+            if (dispatcher.state.value.deck(action.deck).track != action.track) return@launch
+            loadJobs.remove(action.deck)
             val event = if (error == null) {
                 EngineEvent.TrackLoaded(action.deck, NativeAudioBridge.nativeGetDurationMs(handle, action.deck.index))
             } else {

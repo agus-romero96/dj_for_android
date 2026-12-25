@@ -13,6 +13,7 @@ add_library(dj_audio SHARED
         engine/Deck.cpp
         engine/Mixer.cpp
         engine/AudioDecoder.cpp
+        engine/Resampler.cpp
         # Fase 2: añadir aquí los archivos de dsp/ (time-stretch, EQ, filtro, BPM).
 )
 
@@ -28,6 +29,11 @@ target_compile_options(dj_audio PRIVATE
         $<$<CONFIG:Debug>:-Werror>
         $<$<CONFIG:Release>:-O3>
 )
+
+# Decodificar y remuestrear es trabajo pesado offline: optimizado también en Debug,
+# si no, cargar una pista tardaría varias veces más mientras desarrollamos.
+set_source_files_properties(engine/AudioDecoder.cpp engine/Resampler.cpp
+        PROPERTIES COMPILE_OPTIONS "-O2")
 
 target_link_libraries(dj_audio
         oboe::oboe

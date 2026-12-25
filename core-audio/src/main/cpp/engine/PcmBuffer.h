@@ -8,17 +8,15 @@
 namespace dj {
 
 /**
- * Pista decodificada completa: float estéreo intercalado a la frecuencia del stream.
+ * Pista decodificada completa: int16 estéreo intercalado a kEngineSampleRate (48 kHz).
+ * int16 = la mitad de memoria que float (~11 MB por minuto). Deck::render la pasa a float.
  * Se crea y destruye SIEMPRE fuera del hilo de audio; el Deck solo la lee.
  */
 struct PcmBuffer {
-    std::vector<float> samples;  // tamaño = frames * kChannelCount
-    int32_t sampleRate = 0;
+    std::vector<int16_t> samples;  // tamaño = frames * kChannelCount
 
     int64_t frameCount() const { return static_cast<int64_t>(samples.size() / kChannelCount); }
-    int64_t durationMs() const {
-        return sampleRate > 0 ? frameCount() * 1000 / sampleRate : 0;
-    }
+    int64_t durationMs() const { return frameCount() * 1000 / kEngineSampleRate; }
 };
 
 }  // namespace dj

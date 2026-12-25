@@ -24,6 +24,7 @@ oboe = "1.9.3"
 kover = "0.9.1"
 junit = "4.13.2"
 androidxTestJunit = "1.2.1"
+androidxTestRunner = "1.6.2"
 espresso = "3.6.1"
 
 [libraries]
@@ -48,6 +49,7 @@ oboe = { module = "com.google.oboe:oboe", version.ref = "oboe" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-test-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestJunit" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTestRunner" }
 androidx-test-espresso = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
 
 [plugins]

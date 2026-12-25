@@ -11,6 +11,7 @@ android {
     defaultConfig {
         minSdk = libs.versions.minSdk.get().toInt()
         consumerProguardFiles("consumer-rules.pro")
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -26,6 +27,11 @@ android {
 
     buildFeatures {
         prefab = true
+    }
+
+    // Los audios de prueba se abren con openFd: deben ir sin comprimir en el APK de test.
+    androidResources {
+        noCompress += listOf("wav", "mp3", "flac")
     }
 
     externalNativeBuild {
@@ -54,4 +60,5 @@ dependencies {
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

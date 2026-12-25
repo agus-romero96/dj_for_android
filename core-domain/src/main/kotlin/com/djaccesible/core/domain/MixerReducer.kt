@@ -44,7 +44,9 @@ object MixerReducer {
         is DjAction.SetCrossfader -> setCrossfader(state, action.percent)
         DjAction.CenterCrossfader -> setCrossfader(state, CENTER_PERCENT)
 
-        is DjAction.LoadTrack -> MixerTransition(
+        is DjAction.LoadTrack -> if (state.deck(action.deck).isAudible) {
+            MixerTransition(state, listOf(FeedbackCue.ActionRejected(RejectReason.DECK_PLAYING, action.deck)))
+        } else MixerTransition(
             state.withDeck(action.deck) {
                 DeckState(
                     deckId = it.deckId,

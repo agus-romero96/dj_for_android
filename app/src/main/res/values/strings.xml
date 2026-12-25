@@ -95,6 +95,9 @@
     <string name="tts_load_failed">Deck %1$s: no se pudo cargar la pista</string>
     <string name="alert_load_failed">Deck %1$s: no se pudo cargar la pista. %2$s</string>
     <string name="alert_track_loaded">Deck %1$s: pista cargada</string>
+    <string name="alert_deck_playing">Deck %1$s está sonando, páusalo primero</string>
+    <string name="alert_no_track">Deck %1$s no tiene pista cargada</string>
+    <string name="alert_track_loading">Deck %1$s todavía está cargando</string>
 
     <!-- Tiempo hablado -->
     <plurals name="minutes">

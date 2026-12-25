@@ -10,6 +10,7 @@ import com.djaccesible.core.domain.DeckId
 import com.djaccesible.core.domain.DjAction
 import com.djaccesible.core.domain.FeedbackCue
 import com.djaccesible.core.domain.MixerState
+import com.djaccesible.core.domain.RejectReason
 import com.djaccesible.core.domain.Track
 import com.djaccesible.core.domain.TransitionListener
 import kotlinx.coroutines.Job
@@ -132,6 +133,15 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
                 is FeedbackCue.TrackEndingSoon -> app.getString(R.string.tts_ending_soon, cue.deck.name)
                 is FeedbackCue.EngineProblem -> app.getString(R.string.engine_error, cue.reason)
                 FeedbackCue.OutputRestarted -> app.getString(R.string.output_restarted)
+                // Antes solo vibraban y no se sabía por qué no pasaba nada.
+                is FeedbackCue.ActionRejected -> cue.deck?.let { deck ->
+                    val res = when (cue.reason) {
+                        RejectReason.DECK_PLAYING -> R.string.alert_deck_playing
+                        RejectReason.NO_TRACK_LOADED -> R.string.alert_no_track
+                        RejectReason.TRACK_LOADING -> R.string.alert_track_loading
+                    }
+                    app.getString(res, deck.name)
+                }
                 else -> null
             }
         }

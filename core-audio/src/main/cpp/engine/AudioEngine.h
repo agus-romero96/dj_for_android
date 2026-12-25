@@ -38,8 +38,12 @@ public:
     bool tuneBuffer();
     void setTestTone(bool enabled) { mTestTone.store(enabled, std::memory_order_relaxed); }
 
-    /** Bloqueante (decodifica). Llamar desde Dispatchers.IO. */
+    /**
+     * Bloqueante (decodifica). Llamar desde Dispatchers.IO. Una carga nueva en el mismo deck
+     * cancela la anterior (que devuelve kLoadCancelled).
+     */
     bool loadTrack(int deck, int fd, int64_t offset, int64_t length, std::string& error);
+    void cancelLoad(int deck);
 
     void setPlaying(int deck, bool playing);
     void seekToMs(int deck, int64_t positionMs);
@@ -69,9 +73,14 @@ private:
     std::atomic<bool> mNeedsRestart{false};
 
     std::array<Deck, kNumDecks> mDecks;
-    std::array<std::unique_ptr<PcmBuffer>, kNumDecks> mOwnedBuffers;
+    void waitForAudioThreadToLeaveOldBuffers();
+
+    std::array<std::unique_ptr<PcmBuffer>, kNumDecks> mOwnedBuffers;  // bajo mControlMutex
+    std::array<std::atomic<int64_t>, kNumDecks> mDurationMs{};
+    std::array<std::atomic<uint32_t>, kNumDecks> mLoadTokens{};
+    /** Callbacks de audio completados: sirve para saber cuándo liberar un buffer viejo. */
+    std::atomic<uint64_t> mCallbackCount{0};
     Mixer mMixer;
-    AudioDecoder mDecoder;
 
     std::atomic<float> mCrossfader{0.5f};
     std::atomic<float> mMasterGain{1.0f};

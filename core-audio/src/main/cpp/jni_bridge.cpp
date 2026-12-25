@@ -65,6 +65,10 @@ JNIEXPORT jstring JNICALL JNI_FN(nativeLoadTrack)(JNIEnv* env, jobject, jlong ha
     return env->NewStringUTF(error.c_str());
 }
 
+JNIEXPORT void JNICALL JNI_FN(nativeCancelLoad)(JNIEnv*, jobject, jlong handle, jint deck) {
+    if (handle != 0 && validDeck(deck)) engineFrom(handle)->cancelLoad(deck);
+}
+
 JNIEXPORT void JNICALL JNI_FN(nativeSetPlaying)(JNIEnv*, jobject, jlong handle, jint deck,
                                                 jboolean playing) {
     if (handle != 0 && validDeck(deck)) engineFrom(handle)->setPlaying(deck, playing == JNI_TRUE);

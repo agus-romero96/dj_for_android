@@ -200,3 +200,6 @@ app ──► core-domain   (Kotlin puro)
 - Explicar en español y en texto plano (la persona usa lector de pantalla): sin tablas largas
   ni arte ASCII en respuestas; listas cortas.
 - Antes de implementar algo pesado en C++, resumir el diseño y esperar visto bueno.
+- Tests instrumentados en el teléfono de pruebas: el fabricante congela procesos sin pantalla
+  visible; todo test debe mantener `HoldForegroundActivity` abierta (`ActivityScenarioRule`).
+  Los audios de prueba se generan con `tools/generate_test_audio.py`.

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Solo para tests: mantiene el proceso en primer plano (ver HoldForegroundActivity). -->
+        <activity
+            android:name="com.djaccesible.core.audio.HoldForegroundActivity"
+            android:exported="false" />
+    </application>
+</manifest>

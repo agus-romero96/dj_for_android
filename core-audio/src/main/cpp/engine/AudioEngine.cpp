@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 
 #define LOG_TAG "DjAudioEngine"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -131,14 +132,41 @@ bool AudioEngine::loadTrack(int deck, int fd, int64_t offset, int64_t length, st
         error = "Deck no válido";
         return false;
     }
-    auto buffer = std::make_unique<PcmBuffer>();
-    if (!mDecoder.decode(fd, offset, length, sampleRate(), *buffer, error)) return false;
+    const uint32_t token = mLoadTokens[deck].fetch_add(1) + 1;
+    const auto cancelled = [this, deck, token] { return mLoadTokens[deck].load() != token; };
 
-    std::lock_guard<std::mutex> lock(mControlMutex);
-    mDecks[deck].publishBuffer(buffer.get());
-    // TODO(Hito 4): liberar el buffer viejo solo cuando el hilo de audio ya no lo use.
-    mOwnedBuffers[deck] = std::move(buffer);
-    return true;
+    auto buffer = std::make_unique<PcmBuffer>();
+    if (!AudioDecoder::decode(fd, offset, length, cancelled, *buffer, error)) return false;
+
+    std::unique_ptr<PcmBuffer> old;
+    {
+        std::lock_guard<std::mutex> lock(mControlMutex);
+        if (cancelled()) {
+            error = kLoadCancelled;
+            return false;
+        }
+        mDecks[deck].publishBuffer(buffer.get());
+        mDurationMs[deck].store(buffer->durationMs());
+        old = std::move(mOwnedBuffers[deck]);
+        mOwnedBuffers[deck] = std::move(buffer);
+    }
+    // El callback en curso puede seguir leyendo el buffer viejo: liberarlo solo después.
+    if (old) waitForAudioThreadToLeaveOldBuffers();
+    return true;  // `old` se destruye aquí, fuera del hilo de audio.
+}
+
+void AudioEngine::cancelLoad(int deck) {
+    if (validDeck(deck)) mLoadTokens[deck].fetch_add(1);
+}
+
+void AudioEngine::waitForAudioThreadToLeaveOldBuffers() {
+    // Dos callbacks completos después del cambio garantizan que ninguno usa el puntero viejo.
+    // Si el stream está parado no hay callbacks ni lectores: se sale por tiempo (~100 ms).
+    const uint64_t start = mCallbackCount.load(std::memory_order_acquire);
+    for (int i = 0; i < 50; ++i) {
+        if (mCallbackCount.load(std::memory_order_acquire) >= start + 2) return;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
 }
 
 void AudioEngine::setPlaying(int deck, bool playing) {
@@ -147,7 +175,8 @@ void AudioEngine::setPlaying(int deck, bool playing) {
 
 void AudioEngine::seekToMs(int deck, int64_t positionMs) {
     if (!validDeck(deck)) return;
-    mDecks[deck].seekToFrame(std::max<int64_t>(0, positionMs) * sampleRate() / 1000);
+    // Los buffers están a kEngineSampleRate (Oboe convierte si la salida usa otra frecuencia).
+    mDecks[deck].seekToFrame(std::max<int64_t>(0, positionMs) * kEngineSampleRate / 1000);
 }
 
 void AudioEngine::setDeckGain(int deck, float gain) {
@@ -172,13 +201,11 @@ void AudioEngine::setCueGain(float gain) {
 
 int64_t AudioEngine::positionMs(int deck) const {
     if (!validDeck(deck)) return 0;
-    const int32_t sr = sampleRate();
-    return sr > 0 ? mDecks[deck].positionFrames() * 1000 / sr : 0;
+    return mDecks[deck].positionFrames() * 1000 / kEngineSampleRate;
 }
 
 int64_t AudioEngine::durationMs(int deck) const {
-    if (!validDeck(deck) || !mOwnedBuffers[deck]) return 0;
-    return mOwnedBuffers[deck]->durationMs();
+    return validDeck(deck) ? mDurationMs[deck].load() : 0;
 }
 
 bool AudioEngine::hasEnded(int deck) const {
@@ -229,6 +256,7 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* stream, vo
                     out + static_cast<size_t>(done) * deviceChannels, chunk, deviceChannels);
         done += chunk;
     }
+    mCallbackCount.fetch_add(1, std::memory_order_release);
     return oboe::DataCallbackResult::Continue;
 }
 

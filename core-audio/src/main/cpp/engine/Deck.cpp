@@ -6,8 +6,8 @@
 namespace dj {
 
 PcmBuffer* Deck::publishBuffer(PcmBuffer* buffer) {
-    // TODO(Hito 4): el hilo de audio puede estar leyendo el buffer viejo en este bloque.
-    // Implementar handoff seguro (contador de generación / "retire list") antes de liberar.
+    // El hilo de audio puede seguir leyendo el buffer viejo en el bloque en curso: quien llama
+    // (AudioEngine::loadTrack) espera a que terminen dos callbacks antes de liberarlo.
     setPlaying(false);
     mEnded.store(false, std::memory_order_relaxed);
     mPosition.store(0, std::memory_order_relaxed);
@@ -36,8 +36,11 @@ void Deck::render(float* out, int32_t numFrames) {
     const int32_t framesToCopy = static_cast<int32_t>(std::min<int64_t>(available, numFrames));
 
     if (framesToCopy > 0) {
-        std::memcpy(out, buffer->samples.data() + pos * kChannelCount,
-                    static_cast<size_t>(framesToCopy) * kChannelCount * sizeof(float));
+        // int16 -> float al vuelo: la mezcla y el DSP trabajan en float sin pérdida.
+        constexpr float kScale = 1.0f / 32768.0f;
+        const int16_t* src = buffer->samples.data() + pos * kChannelCount;
+        const int32_t n = framesToCopy * kChannelCount;
+        for (int32_t i = 0; i < n; ++i) out[i] = static_cast<float>(src[i]) * kScale;
     }
     if (framesToCopy < numFrames) {
         std::memset(out + static_cast<size_t>(framesToCopy) * kChannelCount, 0,

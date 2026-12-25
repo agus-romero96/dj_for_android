@@ -2,7 +2,12 @@ package com.djaccesible.core.domain
 
 enum class MixerControl { DECK_VOLUME, MASTER_VOLUME, CUE_VOLUME, CROSSFADER, POSITION }
 
-enum class RejectReason { NO_TRACK_LOADED, TRACK_LOADING }
+enum class RejectReason {
+    NO_TRACK_LOADED,
+    TRACK_LOADING,
+    /** Load Lock: no se carga una pista en un deck que está sonando (evita cortar al público). */
+    DECK_PLAYING,
+}
 
 /**
  * Eventos de feedback calculados por el reducer (puro y testeable).

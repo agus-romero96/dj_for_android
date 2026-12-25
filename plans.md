@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1, 2 y 3 completados. Siguiente: Hito 4 (decodificación y carga de pistas).
+Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 4 completados. Siguiente: navegador de carpetas (Hito 4b) o Hito 5.
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -54,7 +54,8 @@ Decisiones de diseño de la Fase 1:
 - **Información del motor y tono de 440 Hz** siempre visibles en "Más opciones del mezclador"
   (soundcheck antes de un evento).
 - Decodificador: NDK `AMediaExtractor` + `AMediaCodec` (MP3/WAV/FLAC sin librerías extra) y
-  remuestreo con `oboe::resampler::MultiChannelResampler` si la frecuencia difiere.
+  remuestreo propio (`engine/Resampler`, sinc con ventana Kaiser, 32 coeficientes): el Prefab de
+  Oboe no expone su resampler.
 - Comunicación Kotlin → C++: parámetros por `std::atomic`; comandos (play, seek, cargar) por cola
   SPSC lock-free. C++ → Kotlin: sondeo de posición cada 100 ms desde una corrutina (no callbacks
   JNI desde el hilo de audio).
@@ -122,20 +123,34 @@ Criterios de aceptación:
   respaldo OpenSL ES; con esa opción de SandFly desactivada: AAudio estable por el jack.
   Pendiente de probar con Bluetooth.
 
-### Hito 4: Decodificación y carga de pistas
+### Hito 4: Decodificación y carga de pistas [x]
 Tareas:
-- [ ] `TrackRepository`: listar audio de MediaStore (permiso `READ_MEDIA_AUDIO` /
-  `READ_EXTERNAL_STORAGE` ≤ API 32) y selector SAF (`ACTION_OPEN_DOCUMENT`) como alternativa.
-- [ ] `AudioDecoder` (NDK MediaCodec) a `PcmBuffer` int16 estéreo 48 kHz + remuestreo.
-- [ ] Load Lock en el reducer (rechazo + aviso) con tests.
-- [ ] Cancelar una carga en curso si se pide otra en el mismo deck.
-- [ ] Carga en hilo aparte; intercambio atómico del buffer en el `Deck`; liberación fuera del
-  hilo de audio.
-- [ ] `EngineEvent.TrackLoaded/TrackLoadFailed` hacia el dispatcher.
+- [x] `TrackRepository`: listar audio de MediaStore (permiso `READ_MEDIA_AUDIO` /
+  `READ_EXTERNAL_STORAGE` ≤ API 32). El selector SAF pasa al Hito 4b como navegador de carpetas.
+- [x] `AudioDecoder` (NDK MediaCodec) a `PcmBuffer` int16 estéreo 48 kHz + remuestreo.
+- [x] Load Lock en el reducer (rechazo + aviso) con tests.
+- [x] Cancelar una carga en curso si se pide otra en el mismo deck.
+- [x] Tests instrumentados (`TrackDecodingTest`, 9 casos) con audios de `tools/generate_test_audio.py`.
+  Nota: los tests usan `HoldForegroundActivity` porque el fabricante congela procesos sin pantalla.
+- [x] Carga en hilo aparte; intercambio atómico del buffer en el `Deck`; liberación fuera del
+  hilo de audio (espera a 2 callbacks completos).
+- [x] `EngineEvent.TrackLoaded/TrackLoadFailed` hacia el dispatcher.
 Criterios de aceptación:
 - Cargar un MP3, un WAV y un FLAC (44.1 y 48 kHz) en ambos decks sin bloquear la UI.
 - Archivo corrupto o demasiado largo: mensaje de error en live region, sin cierre de la app.
 - Cargar una pista nueva en un deck que suena no produce clics en el otro deck.
+- Resultado (2026-12-24, JDY-LX3 + SandFly): carga y reproducción de pistas reales en ambos
+  decks; la primera carga tarda algo más; Load Lock y aviso de deck vacío anunciados.
+
+### Hito 4b: Navegador de carpetas (petición de la persona usuaria)
+Tareas:
+- [ ] Elegir una o varias carpetas raíz con SAF (`ACTION_OPEN_DOCUMENT_TREE`) y guardar el
+  permiso persistente.
+- [ ] Navegar carpetas como en Virtual DJ: al entrar en una carpeta se listan sus pistas al
+  instante (sin pasos extra), con "Subir de carpeta" visible.
+- [ ] Una parada de foco por carpeta y por pista; anunciar número de pistas al entrar.
+Criterios de aceptación:
+- Con SandFly/TalkBack se entra en una carpeta, se oyen sus pistas y se carga una en un deck.
 
 ### Hito 5: Reproducción y transporte
 Tareas:
