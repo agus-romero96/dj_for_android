@@ -2,6 +2,7 @@ package com.djaccesible.app
 
 import android.app.Application
 import com.djaccesible.app.data.ContentTrackSourceOpener
+import com.djaccesible.app.data.FolderRepository
 import com.djaccesible.app.data.TrackRepository
 import com.djaccesible.app.feedback.AndroidFeedbackPhrases
 import com.djaccesible.core.domain.DjActionDispatcher
@@ -13,6 +14,7 @@ import com.djaccesible.core.feedback.VoiceFeedbackManager
 class AppContainer(app: Application) {
     val dispatcher = DjActionDispatcher()
     val trackRepository = TrackRepository(app)
+    val folderRepository = FolderRepository(app)
     val trackSourceOpener = ContentTrackSourceOpener(app)
     val phrases = AndroidFeedbackPhrases(app)
     val haptics = HapticFeedbackManager(app)

@@ -16,10 +16,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.djaccesible.app.ui.booth.BoothScreen
+import com.djaccesible.app.ui.normal.LibraryActions
 import com.djaccesible.app.ui.normal.NormalScreen
 import com.djaccesible.app.ui.theme.DjTheme
 
@@ -43,6 +45,21 @@ class MainActivity : ComponentActivity() {
                     ActivityResultContracts.RequestPermission(),
                     viewModel::onPermissionResult,
                 )
+                val folderPicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.OpenDocumentTree(),
+                    viewModel::addRootFolder,
+                )
+                val libraryActions = remember {
+                    LibraryActions(
+                        onLoadTrack = viewModel::loadTrack,
+                        onRequestPermission = { launcher.launch(permission) },
+                        onOpenAllTracks = viewModel::openAllTracks,
+                        onOpenFolder = viewModel::openFolder,
+                        onGoUp = viewModel::goUp,
+                        onAddFolder = { folderPicker.launch(null) },
+                        onRemoveRoot = viewModel::removeRootFolder,
+                    )
+                }
                 val context = LocalContext.current
                 LaunchedEffect(Unit) {
                     val granted = ContextCompat.checkSelfPermission(context, permission) ==
@@ -58,8 +75,7 @@ class MainActivity : ComponentActivity() {
                         phrases = viewModel.phrases,
                         onAction = viewModel::onAction,
                         onTabSelected = viewModel::setTab,
-                        onLoadTrack = viewModel::loadTrack,
-                        onRequestPermission = { launcher.launch(permission) },
+                        libraryActions = libraryActions,
                         onEnterBooth = { viewModel.setScreen(Screen.BOOTH) },
                     )
                     Screen.BOOTH -> BoothScreen(

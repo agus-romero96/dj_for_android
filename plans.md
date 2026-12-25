@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 4 completados. Siguiente: navegador de carpetas (Hito 4b) o Hito 5.
+Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 4 y 4b completados. Siguiente: Hito 5 (transporte).
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -142,15 +142,16 @@ Criterios de aceptación:
 - Resultado (2026-12-24, JDY-LX3 + SandFly): carga y reproducción de pistas reales en ambos
   decks; la primera carga tarda algo más; Load Lock y aviso de deck vacío anunciados.
 
-### Hito 4b: Navegador de carpetas (petición de la persona usuaria)
+### Hito 4b: Navegador de carpetas (petición de la persona usuaria) [x]
 Tareas:
-- [ ] Elegir una o varias carpetas raíz con SAF (`ACTION_OPEN_DOCUMENT_TREE`) y guardar el
+- [x] Elegir una o varias carpetas raíz con SAF (`ACTION_OPEN_DOCUMENT_TREE`) y guardar el
   permiso persistente.
-- [ ] Navegar carpetas como en Virtual DJ: al entrar en una carpeta se listan sus pistas al
+- [x] Navegar carpetas como en Virtual DJ: al entrar en una carpeta se listan sus pistas al
   instante (sin pasos extra), con "Subir de carpeta" visible.
-- [ ] Una parada de foco por carpeta y por pista; anunciar número de pistas al entrar.
+- [x] Una parada de foco por carpeta y por pista; anunciar número de pistas al entrar.
 Criterios de aceptación:
 - Con SandFly/TalkBack se entra en una carpeta, se oyen sus pistas y se carga una en un deck.
+- Resultado (2026-12-24, JDY-LX3 + SandFly): selector, navegación, Subir/Atrás y carga funcionan.
 
 ### Hito 5: Reproducción y transporte
 Tareas:

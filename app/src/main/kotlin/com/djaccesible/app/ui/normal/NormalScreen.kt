@@ -28,10 +28,8 @@ import com.djaccesible.app.R
 import com.djaccesible.app.UiState
 import com.djaccesible.app.feedback.AndroidFeedbackPhrases
 import com.djaccesible.core.audio.EngineInfo
-import com.djaccesible.core.domain.DeckId
 import com.djaccesible.core.domain.DjAction
 import com.djaccesible.core.domain.MixerState
-import com.djaccesible.core.domain.Track
 
 /**
  * Vista Normal: barra superior (Modo Cabina) + pestañas Mezcla / Biblioteca + avisos.
@@ -45,8 +43,7 @@ fun NormalScreen(
     phrases: AndroidFeedbackPhrases,
     onAction: (DjAction) -> Unit,
     onTabSelected: (MainTab) -> Unit,
-    onLoadTrack: (DeckId, Track) -> Unit,
-    onRequestPermission: () -> Unit,
+    libraryActions: LibraryActions,
     onEnterBooth: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -72,7 +69,7 @@ fun NormalScreen(
             Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
                 when (ui.tab) {
                     MainTab.MIX -> MixScreen(mixer, engineInfo, phrases, onAction)
-                    MainTab.LIBRARY -> LibraryScreen(ui.library, phrases, onLoadTrack, onRequestPermission)
+                    MainTab.LIBRARY -> LibraryScreen(ui.library, ui.browser, phrases, libraryActions)
                 }
             }
         }

@@ -6,6 +6,11 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido (Hito 4b)
+- Navegador de carpetas en la Biblioteca (SAF): carpetas guardadas con permiso persistente,
+  pistas al entrar en una carpeta, "Subir a" visible y gesto Atrás, artista y duración en
+  segundo plano, quitar carpeta con acción del lector o botón visible.
+
 ### Añadido (Hito 4)
 - Decodificación de MP3, WAV y FLAC con el MediaCodec del sistema a int16 estéreo 48 kHz
   (~11 MB por minuto), con remuestreo propio y conversión a float al vuelo en el deck.

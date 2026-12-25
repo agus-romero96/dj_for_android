@@ -8,7 +8,7 @@ import com.djaccesible.core.domain.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Pistas locales MP3 / WAV / FLAC desde MediaStore. (Hito 4: añadir selector SAF.) */
+/** Pistas locales MP3 / WAV / FLAC desde MediaStore. Las carpetas van por [FolderRepository]. */
 class TrackRepository(private val context: Context) {
 
     suspend fun loadLocalTracks(): List<Track> = withContext(Dispatchers.IO) {
@@ -47,12 +47,5 @@ class TrackRepository(private val context: Context) {
                 }
             }
         }
-    }
-
-    private fun formatFromMime(mime: String?): AudioFileFormat = when (mime?.lowercase()) {
-        "audio/mpeg", "audio/mp3" -> AudioFileFormat.MP3
-        "audio/wav", "audio/x-wav", "audio/wave", "audio/vnd.wave" -> AudioFileFormat.WAV
-        "audio/flac", "audio/x-flac" -> AudioFileFormat.FLAC
-        else -> AudioFileFormat.UNKNOWN
     }
 }

@@ -1,6 +1,9 @@
 package com.djaccesible.app
 
 import android.app.Application
+import android.net.Uri
+import com.djaccesible.app.data.FolderContents
+import com.djaccesible.app.data.FolderRef
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.djaccesible.app.feedback.AndroidFeedbackPhrases
@@ -13,6 +16,7 @@ import com.djaccesible.core.domain.MixerState
 import com.djaccesible.core.domain.RejectReason
 import com.djaccesible.core.domain.Track
 import com.djaccesible.core.domain.TransitionListener
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,10 +36,26 @@ sealed interface LibraryState {
     data class Loaded(val tracks: List<Track>) : LibraryState
 }
 
+/** Dónde está la persona dentro de la Biblioteca. */
+sealed interface BrowserLocation {
+    data object Home : BrowserLocation
+    data object AllTracks : BrowserLocation
+    /** [path] empieza en la carpeta raíz elegida; el último elemento es la carpeta abierta. */
+    data class Folder(val path: List<FolderRef>) : BrowserLocation
+}
+
+data class BrowserState(
+    val location: BrowserLocation = BrowserLocation.Home,
+    val roots: List<FolderRef> = emptyList(),
+    /** Contenido de la carpeta abierta; null mientras se lista. */
+    val contents: FolderContents? = null,
+)
+
 data class UiState(
     val screen: Screen = Screen.NORMAL,
     val tab: MainTab = MainTab.MIX,
     val library: LibraryState = LibraryState.NeedsPermission,
+    val browser: BrowserState = BrowserState(),
     /** Último aviso importante. La Vista Normal lo muestra en una live region (lo dice el lector). */
     val alert: String? = null,
     val screenReaderActive: Boolean = false,
@@ -65,6 +85,8 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var alertJob: Job? = null
+    private val folders = container.folderRepository
+    private var listJob: Job? = null
 
     /**
      * Las live regions solo se anuncian si el texto CAMBIA. Para que un aviso repetido
@@ -83,6 +105,118 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
         dispatcher.addListener(engine)
         dispatcher.addListener(feedbackListener)
         engine.start()
+        viewModelScope.launch {
+            val roots = folders.roots()
+            _ui.update { it.copy(browser = it.browser.copy(roots = roots)) }
+        }
+    }
+
+    // --- Navegador de carpetas (Hito 4b) ---
+
+
+    private fun app() = getApplication<Application>()
+
+    fun openAllTracks() {
+        listJob?.cancel()
+        _ui.update { it.copy(browser = it.browser.copy(location = BrowserLocation.AllTracks, contents = null)) }
+        (_ui.value.library as? LibraryState.Loaded)?.let {
+            showAlert(app().getString(R.string.browser_entered, app().getString(R.string.browser_all_tracks), tracksText(it.tracks.size)))
+        }
+    }
+
+    fun openFolder(folder: FolderRef) {
+        val path = when (val loc = _ui.value.browser.location) {
+            is BrowserLocation.Folder -> loc.path + folder
+            else -> listOf(folder)
+        }
+        showFolder(path)
+    }
+
+    /** Subir de carpeta (botón visible y gesto Atrás). */
+    fun goUp() {
+        when (val loc = _ui.value.browser.location) {
+            is BrowserLocation.Folder -> if (loc.path.size > 1) showFolder(loc.path.dropLast(1)) else goHome()
+            BrowserLocation.AllTracks -> goHome()
+            BrowserLocation.Home -> Unit
+        }
+    }
+
+    private fun goHome() {
+        listJob?.cancel()
+        _ui.update { it.copy(browser = it.browser.copy(location = BrowserLocation.Home, contents = null)) }
+        showAlert(app().getString(R.string.browser_home))
+    }
+
+    private fun showFolder(path: List<FolderRef>) {
+        listJob?.cancel()
+        _ui.update { it.copy(browser = it.browser.copy(location = BrowserLocation.Folder(path), contents = null)) }
+        listJob = viewModelScope.launch {
+            val folder = path.last()
+            val contents = try {
+                folders.list(folder)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ui.update { it.copy(browser = it.browser.copy(contents = FolderContents(emptyList(), emptyList()))) }
+                showAlert(app().getString(R.string.browser_folder_error, folder.name))
+                return@launch
+            }
+            _ui.update { it.copy(browser = it.browser.copy(contents = contents)) }
+            showAlert(app().getString(R.string.browser_entered, folder.name, contentsText(contents)))
+            fillTrackDetails(contents)
+        }
+    }
+
+    /** Artista y duración se leen después, pista a pista, sin bloquear la navegación. */
+    private suspend fun fillTrackDetails(contents: FolderContents) {
+        for (track in contents.tracks) {
+            if (track.durationMs > 0) continue
+            val details = folders.details(track) ?: continue
+            _ui.update { ui ->
+                val current = ui.browser.contents ?: return@update ui
+                val tracks = current.tracks.map {
+                    if (it.uri == track.uri) it.copy(artist = details.artist, durationMs = details.durationMs) else it
+                }
+                ui.copy(browser = ui.browser.copy(contents = current.copy(tracks = tracks)))
+            }
+        }
+    }
+
+    fun addRootFolder(treeUri: Uri?) {
+        if (treeUri == null) return
+        viewModelScope.launch {
+            val root = folders.addRoot(treeUri)
+            if (root == null) {
+                showAlert(app().getString(R.string.browser_add_failed))
+                return@launch
+            }
+            val roots = folders.roots()
+            _ui.update { it.copy(browser = it.browser.copy(roots = roots)) }
+            showFolder(listOf(root))
+        }
+    }
+
+    fun removeRootFolder(root: FolderRef) {
+        viewModelScope.launch {
+            folders.removeRoot(root)
+            val roots = folders.roots()
+            listJob?.cancel()
+            _ui.update { it.copy(browser = BrowserState(roots = roots)) }
+            showAlert(app().getString(R.string.browser_removed, root.name))
+        }
+    }
+
+    private fun tracksText(n: Int) = app().resources.getQuantityString(R.plurals.tracks_count, n, n)
+
+    private fun contentsText(c: FolderContents): String {
+        val res = app().resources
+        return when {
+            c.folders.isEmpty() && c.tracks.isEmpty() -> app().getString(R.string.browser_empty)
+            c.folders.isEmpty() -> tracksText(c.tracks.size)
+            c.tracks.isEmpty() -> res.getQuantityString(R.plurals.folders_count, c.folders.size, c.folders.size)
+            else -> tracksText(c.tracks.size) + ", " +
+                res.getQuantityString(R.plurals.folders_count, c.folders.size, c.folders.size)
+        }
     }
 
     /** Punto único de entrada de ambas vistas. */

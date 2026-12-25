@@ -108,4 +108,28 @@
         <item quantity="one">%d segundo</item>
         <item quantity="other">%d segundos</item>
     </plurals>
+    <!-- Navegador de carpetas (Hito 4b) -->
+    <string name="browser_all_tracks">Todas las canciones</string>
+    <string name="browser_folder">Carpeta</string>
+    <string name="browser_loading">Cargando…</string>
+    <string name="browser_empty">Carpeta vacía</string>
+    <string name="browser_entered">%1$s: %2$s</string>
+    <string name="browser_home">Inicio de la biblioteca</string>
+    <string name="browser_up_home">Subir al inicio de la biblioteca</string>
+    <string name="browser_up_to">Subir a %1$s</string>
+    <string name="browser_add_folder">Añadir carpeta de música</string>
+    <string name="browser_add_hint">Añade una carpeta para navegar tu música por carpetas. Android no deja elegir la raíz del almacenamiento ni Descargas: elige una carpeta dentro, por ejemplo Music.</string>
+    <string name="browser_add_failed">No se pudo añadir la carpeta</string>
+    <string name="browser_folder_error">No se pudo abrir la carpeta %1$s</string>
+    <string name="browser_remove_root">Quitar %1$s de la biblioteca</string>
+    <string name="browser_remove_this">Quitar esta carpeta de la biblioteca</string>
+    <string name="browser_removed">Carpeta %1$s quitada de la biblioteca</string>
+    <plurals name="tracks_count">
+        <item quantity="one">%d canción</item>
+        <item quantity="other">%d canciones</item>
+    </plurals>
+    <plurals name="folders_count">
+        <item quantity="one">%d carpeta</item>
+        <item quantity="other">%d carpetas</item>
+    </plurals>
 </resources>
