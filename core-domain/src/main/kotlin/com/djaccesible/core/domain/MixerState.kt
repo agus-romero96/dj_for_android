@@ -56,4 +56,17 @@ data class MixerState(
     }
 
     val isCrossfaderCentered: Boolean get() = crossfaderPercent == ControlSteps.CENTER_PERCENT
+
+    /**
+     * El deck llega al público (Bus Master): suena, tiene volumen y el crossfader no lo silencia
+     * (con la curva de potencia constante solo el extremo contrario lo deja en 0).
+     */
+    fun isOnMaster(id: DeckId): Boolean {
+        val d = deck(id)
+        val crossfaderSilences = when (id) {
+            DeckId.A -> crossfaderPercent == ControlSteps.MAX_PERCENT
+            DeckId.B -> crossfaderPercent == 0
+        }
+        return d.isPlaying && d.volumePercent > 0 && masterVolumePercent > 0 && !crossfaderSilences
+    }
 }

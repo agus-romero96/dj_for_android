@@ -47,6 +47,7 @@ fun NormalScreen(
     onAction: (DjAction) -> Unit,
     onTabSelected: (MainTab) -> Unit,
     libraryActions: LibraryActions,
+    feedbackOptions: FeedbackOptions,
     onEnterBooth: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -71,7 +72,7 @@ fun NormalScreen(
             AlertRegion(ui.alert)
             Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
                 when (ui.tab) {
-                    MainTab.MIX -> MixScreen(mixer, engineInfo, phrases, onAction)
+                    MainTab.MIX -> MixScreen(mixer, engineInfo, phrases, onAction, feedbackOptions)
                     MainTab.LIBRARY -> LibraryScreen(ui.library, ui.browser, phrases, libraryActions)
                 }
             }

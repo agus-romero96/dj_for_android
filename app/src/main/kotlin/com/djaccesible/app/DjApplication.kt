@@ -19,6 +19,27 @@ class AppContainer(app: Application) {
     val phrases = AndroidFeedbackPhrases(app)
     val haptics = HapticFeedbackManager(app)
     val voice = VoiceFeedbackManager(TtsSpeechOutput(app), phrases)
+
+    /** Ajustes de vibración y voz, guardados entre sesiones. */
+    private val feedbackPrefs = app.getSharedPreferences("feedback", android.content.Context.MODE_PRIVATE)
+    var vibrationEnabled: Boolean
+        get() = feedbackPrefs.getBoolean("vibration", true)
+        set(value) {
+            feedbackPrefs.edit().putBoolean("vibration", value).apply()
+            haptics.enabled = value
+        }
+    var voiceEnabled: Boolean
+        get() = feedbackPrefs.getBoolean("voice", true)
+        set(value) {
+            feedbackPrefs.edit().putBoolean("voice", value).apply()
+            voice.enabled = value
+            if (!value) voice.stop()
+        }
+
+    init {
+        haptics.enabled = vibrationEnabled
+        voice.enabled = voiceEnabled
+    }
 }
 
 class DjApplication : Application() {

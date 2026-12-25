@@ -29,7 +29,7 @@ sealed interface FeedbackCue {
 
     data class TrackLoaded(val deck: DeckId) : FeedbackCue
     data class TrackLoadFailed(val deck: DeckId, val reason: String) : FeedbackCue
-    /** Alerta crítica: quedan 30 s (solo si el deck está sonando). */
+    /** Alerta crítica: quedan 30 s o menos (solo si el deck se oye por el Master). */
     data class TrackEndingSoon(val deck: DeckId) : FeedbackCue
     data class TrackEnded(val deck: DeckId) : FeedbackCue
 

@@ -215,7 +215,9 @@ object MixerReducer {
     private fun positionChanged(state: MixerState, deck: DeckId, positionMs: Long): MixerTransition {
         val d = state.deck(deck)
         val remaining = (d.durationMs - positionMs).coerceAtLeast(0L)
-        val shouldWarn = d.isPlaying && !d.endingSoonNotified && d.durationMs > ENDING_SOON_MS &&
+        // Solo si lo oye el público: un deck en preescucha o silenciado por el crossfader no avisa.
+        // Si se sube después dentro de los últimos 30 s, avisa entonces (con el tiempo real).
+        val shouldWarn = state.isOnMaster(deck) && !d.endingSoonNotified && d.durationMs > ENDING_SOON_MS &&
             remaining <= ENDING_SOON_MS
         return MixerTransition(
             state.withDeck(deck) {

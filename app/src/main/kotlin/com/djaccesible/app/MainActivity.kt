@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.djaccesible.app.ui.booth.BoothScreen
+import com.djaccesible.app.ui.normal.FeedbackOptions
 import com.djaccesible.app.ui.normal.LibraryActions
 import com.djaccesible.app.ui.normal.NormalScreen
 import com.djaccesible.app.ui.theme.DjTheme
@@ -76,6 +77,12 @@ class MainActivity : ComponentActivity() {
                         onAction = viewModel::onAction,
                         onTabSelected = viewModel::setTab,
                         libraryActions = libraryActions,
+                        feedbackOptions = FeedbackOptions(
+                            settings = ui.feedback,
+                            onVibrationChange = viewModel::setVibration,
+                            onVoiceChange = viewModel::setVoice,
+                            onTestVibration = viewModel::testNextVibration,
+                        ),
                         onEnterBooth = { viewModel.setScreen(Screen.BOOTH) },
                     )
                     Screen.BOOTH -> BoothScreen(

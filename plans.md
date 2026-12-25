@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 6 (y 4b) completados. Siguiente: Hito 7 (Vista Normal accesible completa).
+Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 6, 4b y 8 completados; Hito 7 pendiente solo de la prueba con TalkBack. Siguiente: Hito 9 (Modo Cabina).
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -220,19 +220,25 @@ Criterios de aceptación (en dispositivo físico):
 - Fuente del sistema al 200% y modo oscuro: nada se corta ni se solapa.
 - Accessibility Scanner sin errores de etiqueta, contraste ni tamaño táctil.
 
-### Hito 8: Feedback háptico y TTS interno
+### Hito 8: Feedback háptico y TTS interno [x]
 Tareas:
-- [ ] `HapticFeedbackManager`: patrones Play, Pausa, Cue, centro del crossfader, tope, paso 10%,
+- [x] `HapticFeedbackManager`: patrones Play, Pausa, Cue, centro del crossfader, tope, paso 10%,
   rechazo; ajuste para desactivar.
-- [ ] `VoiceFeedbackManager`: `QUEUE_FLUSH`, motor y voz en español, `SpeechOutput` intercambiable.
-- [ ] Frases de estado ("Deck A, reproduciendo, Nombre de la pista, quedan 1 minuto 20,
+- [x] `VoiceFeedbackManager`: `QUEUE_FLUSH`, motor y voz en español, `SpeechOutput` intercambiable.
+- [x] Frases de estado ("Deck A, reproduciendo, Nombre de la pista, quedan 1 minuto 20,
   volumen 80") construidas con recursos de texto.
-- [ ] Alerta "Deck A: quedan 30 segundos" (solo si el deck está sonando por Master).
+- [x] Alerta "Deck A: quedan 30 segundos" (solo si el deck está sonando por Master).
 Criterios de aceptación:
 - Con los ojos cerrados se distinguen al tacto: Play, Pausa, centro y tope.
 - El TTS nunca habla al mover volumen o crossfader paso a paso.
 - En Vista Normal con lector activo, el TTS interno no se solapa con el lector salvo petición
   explícita.
+- Notas: 9 patrones distintos (nuevos: Pista cargada y Alerta); en "Más opciones del mezclador":
+  interruptores Vibración y Voz de la app (guardados) y "Probar siguiente vibración". Con lector
+  en Vista Normal, "Anunciar estado" va a la live region (lo dice el lector, no el TTS). "Quedan
+  30 s" solo si el deck se oye por el Master (`MixerState.isOnMaster`) y con el tiempo real.
+  Tests: `FeedbackTest` (core-feedback) y nuevos casos del reducer.
+- Resultado (2026-12-25, JDY-LX3): patrones distinguibles, anuncio por el lector, ajustes guardados.
 
 ### Hito 9: Modo Cabina básico
 Tareas:

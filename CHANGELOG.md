@@ -6,6 +6,12 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido (Hito 8)
+- Vibraciones propias para Pista cargada y Alerta; patrones revisados y distinguibles.
+- Ajustes Vibración y Voz de la app (se recuerdan) y botón "Probar siguiente vibración".
+- Con lector, "Anunciar estado" lo dice el lector, sin voces solapadas.
+- "Quedan 30 segundos" solo si el deck se oye por el Master, con el tiempo real restante.
+
 ### Cambiado (Hito 7, en curso)
 - Con fuente grande, ningún botón parte palabras: barra superior flexible, Play y Cue a medio
   ancho, interruptor de Preescucha completo.

@@ -1,5 +1,6 @@
 package com.djaccesible.app.ui.normal
 
+import com.djaccesible.app.FeedbackSettings
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -66,19 +67,28 @@ import com.djaccesible.core.domain.MixerState
  * Todo lo que va en acciones del lector también está como botón en "Más opciones".
  * Column con scroll (no LazyColumn): todos los nodos existen siempre.
  */
+/** Ajustes de feedback que viven en "Más opciones del mezclador". */
+class FeedbackOptions(
+    val settings: FeedbackSettings,
+    val onVibrationChange: (Boolean) -> Unit,
+    val onVoiceChange: (Boolean) -> Unit,
+    val onTestVibration: () -> Unit,
+)
+
 @Composable
 fun MixScreen(
     mixer: MixerState,
     engineInfo: EngineInfo?,
     phrases: AndroidFeedbackPhrases,
     onAction: (DjAction) -> Unit,
+    feedbackOptions: FeedbackOptions,
 ) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         DeckPanel(mixer.deckA, phrases, onAction)
-        MixerPanel(mixer, engineInfo, phrases, onAction)
+        MixerPanel(mixer, engineInfo, phrases, onAction, feedbackOptions)
         DeckPanel(mixer.deckB, phrases, onAction)
     }
 }
@@ -238,6 +248,7 @@ private fun MixerPanel(
     engineInfo: EngineInfo?,
     phrases: AndroidFeedbackPhrases,
     onAction: (DjAction) -> Unit,
+    feedbackOptions: FeedbackOptions,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val label = stringResource(R.string.crossfader_label)
@@ -264,6 +275,18 @@ private fun MixerPanel(
                 onAction(DjAction.AnnounceStatus())
             }
             ActionButtons(listOf(announce))
+            // Feedback: vibración (con prueba de patrones) y voz propia de la app.
+            SwitchRow(
+                label = stringResource(R.string.setting_vibration),
+                checked = feedbackOptions.settings.vibration,
+                onCheckedChange = feedbackOptions.onVibrationChange,
+            )
+            ActionButtons(listOf(StepExtraAction(stringResource(R.string.action_test_vibration), feedbackOptions.onTestVibration)))
+            SwitchRow(
+                label = stringResource(R.string.setting_voice),
+                checked = feedbackOptions.settings.voice,
+                onCheckedChange = feedbackOptions.onVoiceChange,
+            )
             // Prueba de sonido: tono en el Master + estado del motor.
             SwitchRow(
                 label = stringResource(R.string.test_tone_label),

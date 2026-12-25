@@ -278,4 +278,30 @@ class MixerReducerExtraTest {
         val s = MixerReducer.reduce(ready(), DjAction.SeekTo(DeckId.A, 45_000L)).state
         assertEquals(45_000L, MixerReducer.reduce(s, DjAction.Play(DeckId.A)).state.deckA.positionMs)
     }
+
+    @Test
+    fun `quedan 30 s solo avisa si el deck se oye por el Master`() {
+        val nearEnd = track.durationMs - 20_000L
+        // Crossfader todo a B: el Deck A no llega al público.
+        val silenced = MixerReducer.reduce(playing(), DjAction.SetCrossfader(100)).state
+        val t1 = MixerReducer.reduce(silenced, EngineEvent.PositionChanged(DeckId.A, nearEnd))
+        assertTrue(t1.feedback.none { it is FeedbackCue.TrackEndingSoon })
+        // Al subirlo dentro de los últimos 30 s, avisa en el siguiente sondeo.
+        val raised = MixerReducer.reduce(t1.state, DjAction.SetCrossfader(50)).state
+        val t2 = MixerReducer.reduce(raised, EngineEvent.PositionChanged(DeckId.A, nearEnd + 100))
+        assertTrue(t2.feedback.contains(FeedbackCue.TrackEndingSoon(DeckId.A)))
+    }
+
+    @Test
+    fun `isOnMaster exige play, volumen, master y crossfader`() {
+        val s = playing(DeckId.B)
+        assertTrue(s.isOnMaster(DeckId.B))
+        assertFalse(s.isOnMaster(DeckId.A))
+        assertFalse(s.copy(crossfaderPercent = 0).isOnMaster(DeckId.B))
+        assertFalse(s.copy(masterVolumePercent = 0).isOnMaster(DeckId.B))
+        assertFalse(s.withDeck(DeckId.B) { it.copy(volumePercent = 0) }.isOnMaster(DeckId.B))
+        val a = playing(DeckId.A)
+        assertTrue(a.copy(crossfaderPercent = 0).isOnMaster(DeckId.A))
+        assertFalse(a.copy(crossfaderPercent = 100).isOnMaster(DeckId.A))
+    }
 }

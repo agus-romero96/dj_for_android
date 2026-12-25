@@ -16,6 +16,7 @@ import com.djaccesible.core.domain.MixerState
 import com.djaccesible.core.domain.RejectReason
 import com.djaccesible.core.domain.Track
 import com.djaccesible.core.domain.TransitionListener
+import com.djaccesible.core.feedback.HapticPattern
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -59,7 +60,10 @@ data class UiState(
     /** Último aviso importante. La Vista Normal lo muestra en una live region (lo dice el lector). */
     val alert: String? = null,
     val screenReaderActive: Boolean = false,
+    val feedback: FeedbackSettings = FeedbackSettings(),
 )
+
+data class FeedbackSettings(val vibration: Boolean = true, val voice: Boolean = true)
 
 class DjViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -81,7 +85,7 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
         if (feedback.isEmpty()) return@TransitionListener
         container.haptics.onFeedback(feedback)
         container.voice.onFeedback(after, feedback)
-        alertFor(feedback)?.let(::showAlert)
+        alertFor(after, feedback)?.let(::showAlert)
     }
 
     private var alertJob: Job? = null
@@ -102,6 +106,7 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        _ui.update { it.copy(feedback = FeedbackSettings(container.vibrationEnabled, container.voiceEnabled)) }
         dispatcher.addListener(engine)
         dispatcher.addListener(feedbackListener)
         engine.start()
@@ -239,6 +244,43 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
         updateVoicePolicy()
     }
 
+    fun setVibration(enabled: Boolean) {
+        container.vibrationEnabled = enabled
+        _ui.update { it.copy(feedback = it.feedback.copy(vibration = enabled)) }
+    }
+
+    fun setVoice(enabled: Boolean) {
+        container.voiceEnabled = enabled
+        _ui.update { it.copy(feedback = it.feedback.copy(voice = enabled)) }
+    }
+
+    private var vibrationDemoIndex = 0
+
+    /** Un solo botón recorre todos los patrones: vibra y dice cuál es (para aprenderlos al tacto). */
+    fun testNextVibration() {
+        if (!container.vibrationEnabled) {
+            showAlert(app().getString(R.string.vibration_disabled))
+            return
+        }
+        val patterns = HapticPattern.entries
+        val pattern = patterns[vibrationDemoIndex % patterns.size]
+        vibrationDemoIndex++
+        container.haptics.play(pattern)
+        showAlert(app().getString(R.string.vibration_demo, pattern.ordinal + 1, patterns.size, app().getString(hapticName(pattern))))
+    }
+
+    private fun hapticName(p: HapticPattern): Int = when (p) {
+        HapticPattern.PLAY -> R.string.haptic_play
+        HapticPattern.PAUSE -> R.string.haptic_pause
+        HapticPattern.CUE -> R.string.haptic_cue
+        HapticPattern.CENTER -> R.string.haptic_center
+        HapticPattern.LIMIT -> R.string.haptic_limit
+        HapticPattern.STEP -> R.string.haptic_step
+        HapticPattern.LOADED -> R.string.haptic_loaded
+        HapticPattern.ALERT -> R.string.haptic_alert
+        HapticPattern.ERROR -> R.string.haptic_error
+    }
+
     fun setTab(tab: MainTab) = _ui.update { it.copy(tab = tab) }
 
     /** Desde la Biblioteca: carga y vuelve a Mezcla (el aviso "pista cargada" lo dirá el lector). */
@@ -258,13 +300,16 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
         container.voice.screenReaderHandlesAlerts = s.screenReaderActive && s.screen == Screen.NORMAL
     }
 
-    private fun alertFor(feedback: List<FeedbackCue>): String? {
+    private fun alertFor(state: MixerState, feedback: List<FeedbackCue>): String? {
         val app = getApplication<Application>()
         return feedback.firstNotNullOfOrNull { cue ->
             when (cue) {
                 is FeedbackCue.TrackLoaded -> app.getString(R.string.alert_track_loaded, cue.deck.name)
                 is FeedbackCue.TrackLoadFailed -> app.getString(R.string.alert_load_failed, cue.deck.name, cue.reason)
-                is FeedbackCue.TrackEndingSoon -> app.getString(R.string.tts_ending_soon, cue.deck.name)
+                is FeedbackCue.TrackEndingSoon -> phrases.endingSoon(state, cue)
+                // Con lector en Vista Normal, "Anunciar estado" lo dice el lector (no el TTS).
+                is FeedbackCue.AnnounceRequested ->
+                    phrases.status(state, cue).takeIf { container.voice.screenReaderHandlesAlerts }
                 is FeedbackCue.EngineProblem -> app.getString(R.string.engine_error, cue.reason)
                 FeedbackCue.OutputRestarted -> app.getString(R.string.output_restarted)
                 // Antes solo vibraban y no se sabía por qué no pasaba nada.

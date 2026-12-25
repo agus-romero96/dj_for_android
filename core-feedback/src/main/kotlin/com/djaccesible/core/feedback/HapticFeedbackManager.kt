@@ -44,11 +44,13 @@ class HapticFeedbackManager(context: Context) {
         const val NO_REPEAT = -1
         val PRIORITY = listOf(
             HapticPattern.ERROR,
+            HapticPattern.ALERT,
             HapticPattern.LIMIT,
             HapticPattern.CENTER,
             HapticPattern.PLAY,
             HapticPattern.PAUSE,
             HapticPattern.CUE,
+            HapticPattern.LOADED,
             HapticPattern.STEP,
         )
     }

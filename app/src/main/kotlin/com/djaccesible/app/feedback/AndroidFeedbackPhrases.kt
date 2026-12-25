@@ -18,8 +18,9 @@ class AndroidFeedbackPhrases(private val context: Context) : FeedbackPhrases {
         return parts.joinToString(". ")
     }
 
+    /** Con el tiempo real: si el deck se subió tarde puede quedar menos de 30 s. */
     override fun endingSoon(state: MixerState, cue: FeedbackCue.TrackEndingSoon): String =
-        context.getString(R.string.tts_ending_soon, cue.deck.name)
+        context.getString(R.string.tts_ending_soon, cue.deck.name, spokenDuration(state.deck(cue.deck).remainingMs))
 
     override fun loadFailed(cue: FeedbackCue.TrackLoadFailed): String =
         context.getString(R.string.tts_load_failed, cue.deck.name)

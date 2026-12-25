@@ -26,6 +26,7 @@ import com.djaccesible.app.UiState
 import com.djaccesible.app.data.FolderContents
 import com.djaccesible.app.data.FolderRef
 import com.djaccesible.app.feedback.AndroidFeedbackPhrases
+import com.djaccesible.app.ui.normal.FeedbackOptions
 import com.djaccesible.app.ui.normal.LibraryActions
 import com.djaccesible.app.ui.normal.NormalScreen
 import com.djaccesible.app.ui.theme.DjTheme
@@ -111,6 +112,7 @@ class AccessibilityScreensTest {
             onAction = {},
             onTabSelected = {},
             libraryActions = noActions,
+            feedbackOptions = FeedbackOptions(com.djaccesible.app.FeedbackSettings(), {}, {}, {}),
             onEnterBooth = {},
         )
     }

@@ -29,6 +29,10 @@ class VoiceFeedbackManager(
      */
     @Volatile
     var screenReaderHandlesAlerts: Boolean = false
+        set(value) {
+            field = value
+            if (value) output.stop()
+        }
 
     fun onFeedback(state: MixerState, cues: List<FeedbackCue>) {
         if (!enabled) return
@@ -37,7 +41,9 @@ class VoiceFeedbackManager(
     }
 
     private fun phraseFor(state: MixerState, cue: FeedbackCue): String? = when (cue) {
-        is FeedbackCue.AnnounceRequested -> phrases.status(state, cue) // bajo demanda: siempre
+        // Bajo demanda. Con lector en Vista Normal lo dice el lector (live region), con su voz y
+        // velocidad, en vez de solaparse dos voces.
+        is FeedbackCue.AnnounceRequested -> phrases.status(state, cue).takeUnless { screenReaderHandlesAlerts }
         is FeedbackCue.TrackEndingSoon -> phrases.endingSoon(state, cue).takeUnless { screenReaderHandlesAlerts }
         is FeedbackCue.TrackLoadFailed -> phrases.loadFailed(cue).takeUnless { screenReaderHandlesAlerts }
         is FeedbackCue.EngineProblem -> phrases.engineProblem(cue).takeUnless { screenReaderHandlesAlerts }

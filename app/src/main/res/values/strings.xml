@@ -91,7 +91,7 @@
     <string name="tts_deck_status">Deck %1$s, %2$s, %3$s, quedan %4$s, volumen %5$d</string>
     <string name="tts_deck_empty">Deck %1$s sin pista</string>
     <string name="tts_crossfader">Crossfader %1$s</string>
-    <string name="tts_ending_soon">Deck %1$s: quedan 30 segundos</string>
+    <string name="tts_ending_soon">Deck %1$s: quedan %2$s</string>
     <string name="tts_load_failed">Deck %1$s: no se pudo cargar la pista</string>
     <string name="alert_load_failed">Deck %1$s: no se pudo cargar la pista. %2$s</string>
     <string name="alert_track_loaded">Deck %1$s: pista cargada</string>
@@ -132,4 +132,19 @@
         <item quantity="one">%d carpeta</item>
         <item quantity="other">%d carpetas</item>
     </plurals>
+    <!-- Ajustes de feedback (Hito 8) -->
+    <string name="setting_vibration">Vibración</string>
+    <string name="setting_voice">Voz de la app (estado y alertas sin lector)</string>
+    <string name="action_test_vibration">Probar siguiente vibración</string>
+    <string name="vibration_demo">Vibración %1$d de %2$d: %3$s</string>
+    <string name="vibration_disabled">La vibración está desactivada</string>
+    <string name="haptic_play">Play, un golpe firme</string>
+    <string name="haptic_pause">Pausa y fin de pista, dos golpes suaves</string>
+    <string name="haptic_cue">Cue, golpe corto y seco</string>
+    <string name="haptic_center">Centro del crossfader, golpe largo</string>
+    <string name="haptic_limit">Tope, tres golpes rápidos</string>
+    <string name="haptic_step">Paso de 10, tic suave</string>
+    <string name="haptic_loaded">Pista cargada, corto y largo</string>
+    <string name="haptic_alert">Alerta, largo, corto, largo</string>
+    <string name="haptic_error">Rechazo o error, zumbido largo</string>
 </resources>
