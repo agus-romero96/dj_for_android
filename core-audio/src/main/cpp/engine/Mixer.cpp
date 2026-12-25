@@ -2,15 +2,27 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstring>
 
 namespace dj {
 
 namespace {
 constexpr float kHalfPi = 1.57079632679489661923f;
-
-inline float softClip(float x) { return std::clamp(x, -1.0f, 1.0f); }  // Fase 1: clamp simple.
+constexpr float kKnee = 0.9f;
+constexpr float kHeadroom = 1.0f - kKnee;
 }  // namespace
+
+float Mixer::faderToGain(float position) {
+    const float x = std::clamp(position, 0.0f, 1.0f);
+    return x * x;
+}
+
+float Mixer::softClip(float x) {
+    const float a = std::fabs(x);
+    if (a <= kKnee) return x;
+    // Tangente continua en la rodilla (pendiente 1) y asíntota en 1.0.
+    const float y = kKnee + kHeadroom * std::tanh((a - kKnee) / kHeadroom);
+    return x < 0.0f ? -y : y;
+}
 
 void Mixer::crossfaderGains(float position, float& gainA, float& gainB) {
     const float x = std::clamp(position, 0.0f, 1.0f);
@@ -22,23 +34,30 @@ void Mixer::process(const float* const deckBuffers[kNumDecks], int32_t numFrames
                     const MixParams& params, float* masterOut, float* cueOut) {
     float xf[kNumDecks];
     crossfaderGains(params.crossfader, xf[0], xf[1]);
-
-    const int32_t numSamples = numFrames * kChannelCount;
-    std::memset(masterOut, 0, static_cast<size_t>(numSamples) * sizeof(float));
-    std::memset(cueOut, 0, static_cast<size_t>(numSamples) * sizeof(float));
-
+    const float master = faderToGain(params.masterGain);
+    const float cue = faderToGain(params.cueGain);
     for (int d = 0; d < kNumDecks; ++d) {
-        const float* in = deckBuffers[d];
-        const float masterGain = params.deckGain[d] * xf[d] * params.masterGain;
-        const float cueGain = params.deckPfl[d] ? params.deckGain[d] * params.cueGain : 0.0f;
-        for (int32_t i = 0; i < numSamples; ++i) {
-            masterOut[i] += in[i] * masterGain;
-            cueOut[i] += in[i] * cueGain;
-        }
+        const float deck = faderToGain(params.deckGain[d]);
+        mMasterSend[d].setTarget(deck * xf[d] * master);
+        mCueSend[d].setTarget(params.deckPfl[d] ? deck * cue : 0.0f);
     }
-    for (int32_t i = 0; i < numSamples; ++i) {
-        masterOut[i] = softClip(masterOut[i]);
-        cueOut[i] = softClip(cueOut[i]);
+
+    for (int32_t f = 0; f < numFrames; ++f) {
+        float mL = 0.0f, mR = 0.0f, cL = 0.0f, cR = 0.0f;
+        for (int d = 0; d < kNumDecks; ++d) {
+            const float l = deckBuffers[d][f * 2];
+            const float r = deckBuffers[d][f * 2 + 1];
+            const float gm = mMasterSend[d].next();
+            const float gc = mCueSend[d].next();
+            mL += l * gm;
+            mR += r * gm;
+            cL += l * gc;
+            cR += r * gc;
+        }
+        masterOut[f * 2] = softClip(mL);
+        masterOut[f * 2 + 1] = softClip(mR);
+        cueOut[f * 2] = softClip(cL);
+        cueOut[f * 2 + 1] = softClip(cR);
     }
 }
 

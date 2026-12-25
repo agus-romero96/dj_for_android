@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 5 (y 4b) completados. Siguiente: Hito 6 (mezclador).
+Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 6 (y 4b) completados. Siguiente: Hito 7 (Vista Normal accesible completa).
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -37,6 +37,11 @@ háptico y TTS interno.
 - Atajos de teclado físico Bluetooth/USB (`onKeyEvent`) que emiten `DjAction`.
 - Hot Cues (8 por deck), Loops (auto-loop 1/2/4/8 tiempos), sync de tempo.
 - Biblioteca: búsqueda, playlists, historial, ordenar por BPM/tonalidad, análisis por lotes.
+
+### Ideas para después (pedidas por la persona usuaria)
+- Actualizador automático: comprobar al abrir si hay una versión nueva (releases de GitHub),
+  avisar de forma accesible y descargar e instalar el APK (permiso REQUEST_INSTALL_PACKAGES y
+  APK firmado siempre con la misma clave de release). Requiere publicar releases firmadas.
 
 ---
 
@@ -169,16 +174,22 @@ Criterios de aceptación:
 - Resultado (2026-12-24, JDY-LX3 + SandFly): sin clics en Play/Pausa, saltos y Cue; fin de pista
   y rebobinado correctos.
 
-### Hito 6: Mezclador, volumen, crossfader y buses Master/Cue
+### Hito 6: Mezclador, volumen, crossfader y buses Master/Cue [x]
 Tareas:
-- [ ] `Mixer::process` con curva de potencia constante y `ParamSmoother`.
-- [ ] Volumen por deck, master volume, PFL por deck hacia Bus Cue.
-- [ ] `OutputRouter` (Fase 1: Master estéreo).
-- [ ] Tests nativos del `Mixer` (GoogleTest en host o test instrumentado): crossfader 0 → solo A;
+- [x] `Mixer::process` con curva de potencia constante y `ParamSmoother`.
+- [x] Volumen por deck, master volume, PFL por deck hacia Bus Cue.
+- [x] `OutputRouter` (Fase 1: Master estéreo).
+- [x] Tests nativos del `Mixer` (GoogleTest en host o test instrumentado): crossfader 0 → solo A;
   100 → solo B; 50 → ambos a −3 dB; PFL no depende del crossfader.
 Criterios de aceptación:
 - Mover crossfader de lado a lado con dos pistas sonando: sin saltos de volumen ni clics.
 - El Bus Cue contiene solo los decks con PFL (verificado en test).
+- Notas: `ParamSmoother` lineal de 20 ms sobre la ganancia final de cada envío (Master y Cue
+  por deck); curva de volumen al cuadrado en todos los mandos de volumen; saturación suave
+  (lineal hasta 0.9). Tests nativos en el PC: `tools/run_native_tests.sh` (14 casos de Mixer y
+  Deck, g++ de MSYS2), sin GoogleTest.
+- Resultado (2026-12-24, JDY-LX3 + SandFly): crossfader y volúmenes suaves, sin clics ni
+  distorsión.
 
 ### Hito 7: Vista Normal accesible completa
 Diseño acordado (2026-12-24, tras probar con SandFly): pocas paradas de foco.

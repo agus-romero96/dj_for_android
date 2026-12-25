@@ -22,6 +22,7 @@ responde en español, texto plano, listas cortas, sin tablas largas.
 ## Comandos
 - Tests de dominio (sin dispositivo): `./gradlew :core-domain:test`
 - Cobertura del dominio (mínimo 90% de ramas): `./gradlew :core-domain:koverVerify`
+- Tests nativos del motor en el PC (Mixer, Deck): `tools/run_native_tests.sh` (g++ de MSYS2)
 - Compilar todo: `./gradlew assembleDebug`
 - Instalar en el teléfono: `./gradlew :app:installDebug`
 - Lint: `./gradlew lint`

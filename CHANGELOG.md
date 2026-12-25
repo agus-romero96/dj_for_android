@@ -6,6 +6,12 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido (Hito 6)
+- Suavizado de 20 ms en volúmenes, crossfader y envío a audífonos (sin escalones ni clics).
+- Curva de volumen al cuadrado, tipo mezclador, en todos los mandos de volumen.
+- Saturación suave en Master y Cue en lugar de corte en seco.
+- Tests nativos en el PC del Mixer y el Deck (`tools/run_native_tests.sh`).
+
 ### Añadido (Hito 5)
 - Rampas anticlics de 5 ms en Play, pausa, búsquedas y Cue.
 - Play al final de la pista vuelve al punto cue o al inicio.
