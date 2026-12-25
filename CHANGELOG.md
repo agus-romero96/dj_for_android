@@ -6,6 +6,11 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido (Hito 5)
+- Rampas anticlics de 5 ms en Play, pausa, búsquedas y Cue.
+- Play al final de la pista vuelve al punto cue o al inicio.
+- La posición ya no salta hacia atrás tras una búsqueda; fin de pista también en preescucha.
+
 ### Añadido (Hito 4b)
 - Navegador de carpetas en la Biblioteca (SAF): carpetas guardadas con permiso persistente,
   pistas al entrar en una carpeta, "Subir a" visible y gesto Atrás, artista y duración en

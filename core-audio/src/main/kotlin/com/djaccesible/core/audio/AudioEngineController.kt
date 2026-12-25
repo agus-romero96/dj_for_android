@@ -76,7 +76,7 @@ class AudioEngineController(
             loadTrack(cause)
         }
         // La posición solo se empuja cuando la decide el usuario, nunca por el sondeo.
-        positionChangeTarget(cause)?.let { deck ->
+        positionChangeTarget(before, after, cause)?.let { deck ->
             NativeAudioBridge.nativeSeekTo(handle, deck.index, after.deck(deck).positionMs)
         }
         for (deck in DeckId.entries) syncDeck(before, after, deck)
@@ -94,7 +94,10 @@ class AudioEngineController(
         }
     }
 
-    private fun positionChangeTarget(cause: Any): DeckId? = when (cause) {
+    private fun positionChangeTarget(before: MixerState, after: MixerState, cause: Any): DeckId? = when (cause) {
+        // Play al final de la pista rebobina (lo decide el reducer): hay que saltar antes de sonar.
+        is DjAction.Play -> cause.deck.takeIf { before.deck(it).positionMs != after.deck(it).positionMs }
+        is DjAction.TogglePlay -> cause.deck.takeIf { before.deck(it).positionMs != after.deck(it).positionMs }
         is DjAction.SeekBy -> cause.deck
         is DjAction.SeekTo -> cause.deck
         is DjAction.CueReleased -> cause.deck
@@ -165,7 +168,7 @@ class AudioEngineController(
                 for (deck in DeckId.entries) {
                     val d = state.deck(deck)
                     if (d.loadStatus != LoadStatus.Ready || !d.isAudible) continue
-                    if (NativeAudioBridge.nativeHasEnded(handle, deck.index) && d.isPlaying) {
+                    if (NativeAudioBridge.nativeHasEnded(handle, deck.index)) {
                         dispatcher.onEngineEvent(EngineEvent.TrackEnded(deck))
                     } else {
                         val pos = NativeAudioBridge.nativeGetPositionMs(handle, deck.index)

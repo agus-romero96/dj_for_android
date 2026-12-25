@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 4 y 4b completados. Siguiente: Hito 5 (transporte).
+Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1 a 5 (y 4b) completados. Siguiente: Hito 6 (mezclador).
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -153,16 +153,21 @@ Criterios de aceptación:
 - Con SandFly/TalkBack se entra en una carpeta, se oyen sus pistas y se carga una en un deck.
 - Resultado (2026-12-24, JDY-LX3 + SandFly): selector, navegación, Subir/Atrás y carga funcionan.
 
-### Hito 5: Reproducción y transporte
+### Hito 5: Reproducción y transporte [x]
 Tareas:
-- [ ] `Deck::render`: Play/Pausa, posición, fin de pista.
-- [ ] Botón Cue (lógica CDJ descrita arriba) con rampas cortas (5 ms) para evitar clics.
-- [ ] Búsqueda fina/gruesa (`SeekBy`) y `SeekTo`.
-- [ ] Sondeo de posición cada 100 ms → `EngineEvent.PositionChanged`.
+- [x] `Deck::render`: Play/Pausa, posición, fin de pista.
+- [x] Botón Cue (lógica CDJ descrita arriba) con rampas cortas (5 ms) para evitar clics.
+- [x] Búsqueda fina/gruesa (`SeekBy`) y `SeekTo`.
+- [x] Sondeo de posición cada 100 ms → `EngineEvent.PositionChanged`.
 Criterios de aceptación:
 - Play/Pausa responde en < 50 ms percibidos; sin clics al pausar, buscar ni soltar Cue.
 - Fin de pista: el deck pasa a pausa y emite `TrackEnded`.
 - Posición mostrada coincide con la audible (±100 ms).
+- Notas: rampa de 5 ms (240 cuadros) en el `Deck` para Play, pausa y saltos (bajar, saltar,
+  subir); la posición sondeada devuelve el destino de un salto pendiente; Play al final de la
+  pista vuelve al punto cue (o al inicio).
+- Resultado (2026-12-24, JDY-LX3 + SandFly): sin clics en Play/Pausa, saltos y Cue; fin de pista
+  y rebobinado correctos.
 
 ### Hito 6: Mezclador, volumen, crossfader y buses Master/Cue
 Tareas:

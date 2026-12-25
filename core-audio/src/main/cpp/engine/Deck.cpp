@@ -15,40 +15,67 @@ PcmBuffer* Deck::publishBuffer(PcmBuffer* buffer) {
 }
 
 void Deck::render(float* out, int32_t numFrames) {
-    const size_t numSamples = static_cast<size_t>(numFrames) * kChannelCount;
     PcmBuffer* buffer = mBuffer.load(std::memory_order_acquire);
-
-    const int64_t seek = mSeekRequest.exchange(kNoSeek, std::memory_order_acq_rel);
-    if (seek != kNoSeek) {
-        mPosition.store(seek, std::memory_order_relaxed);
-        mEnded.store(false, std::memory_order_relaxed);
+    if (buffer != mLastBuffer) {
+        // Pista nueva: empieza en silencio y desde el principio.
+        mLastBuffer = buffer;
+        mRamp = 0.0f;
+        mPendingSeek = kNoSeek;
+        mPosition.store(0, std::memory_order_relaxed);
     }
 
-    if (buffer == nullptr || !isPlaying()) {
-        std::memset(out, 0, numSamples * sizeof(float));
+    // Un salto pendiente se aplica cuando la rampa llega a 0: bajar 5 ms, saltar, subir 5 ms.
+    const int64_t seek = mSeekRequest.load(std::memory_order_acquire);
+    if (seek != kNoSeek) mPendingSeek = seek;
+
+    const bool wantPlay = buffer != nullptr && isPlaying();
+    if (buffer == nullptr || (!wantPlay && mRamp <= 0.0f && mPendingSeek == kNoSeek)) {
+        std::memset(out, 0, static_cast<size_t>(numFrames) * kChannelCount * sizeof(float));
         return;
     }
 
-    // TODO(Hito 5): rampas de 5 ms en play/pausa/seek para evitar clics.
+    constexpr float kScale = 1.0f / 32768.0f;  // int16 -> float al vuelo
     const int64_t total = buffer->frameCount();
-    const int64_t pos = std::min(mPosition.load(std::memory_order_relaxed), total);
-    const int64_t available = total - pos;
-    const int32_t framesToCopy = static_cast<int32_t>(std::min<int64_t>(available, numFrames));
+    const int16_t* samples = buffer->samples.data();
+    int64_t pos = std::min(mPosition.load(std::memory_order_relaxed), total);
 
-    if (framesToCopy > 0) {
-        // int16 -> float al vuelo: la mezcla y el DSP trabajan en float sin pérdida.
-        constexpr float kScale = 1.0f / 32768.0f;
-        const int16_t* src = buffer->samples.data() + pos * kChannelCount;
-        const int32_t n = framesToCopy * kChannelCount;
-        for (int32_t i = 0; i < n; ++i) out[i] = static_cast<float>(src[i]) * kScale;
+    for (int32_t i = 0; i < numFrames; ++i) {
+        if (mRamp <= 0.0f && mPendingSeek != kNoSeek) {
+            pos = std::clamp<int64_t>(mPendingSeek, 0, total);
+            mPendingSeek = kNoSeek;
+            mEnded.store(false, std::memory_order_relaxed);
+        }
+        const float target = (wantPlay && mPendingSeek == kNoSeek) ? 1.0f : 0.0f;
+        if (mRamp < target) {
+            mRamp = std::min(target, mRamp + kRampStep);
+        } else if (mRamp > target) {
+            mRamp = std::max(target, mRamp - kRampStep);
+        }
+
+        float* frame = out + static_cast<size_t>(i) * kChannelCount;
+        if (mRamp > 0.0f && pos < total) {
+            const int16_t* src = samples + pos * kChannelCount;
+            const float g = mRamp * kScale;
+            frame[0] = static_cast<float>(src[0]) * g;
+            frame[1] = static_cast<float>(src[1]) * g;
+            ++pos;
+        } else {
+            frame[0] = 0.0f;
+            frame[1] = 0.0f;
+        }
     }
-    if (framesToCopy < numFrames) {
-        std::memset(out + static_cast<size_t>(framesToCopy) * kChannelCount, 0,
-                    static_cast<size_t>(numFrames - framesToCopy) * kChannelCount * sizeof(float));
+
+    mPosition.store(pos, std::memory_order_relaxed);
+    // Solo se consume la petición si ya se aplicó (o se reemplazó por otra igual).
+    if (mPendingSeek == kNoSeek) {
+        int64_t expected = seek;
+        mSeekRequest.compare_exchange_strong(expected, kNoSeek, std::memory_order_acq_rel);
+    }
+    if (wantPlay && pos >= total) {
         mPlaying.store(false, std::memory_order_relaxed);
         mEnded.store(true, std::memory_order_relaxed);
+        mRamp = 0.0f;
     }
-    mPosition.store(pos + framesToCopy, std::memory_order_relaxed);
 }
 
 }  // namespace dj

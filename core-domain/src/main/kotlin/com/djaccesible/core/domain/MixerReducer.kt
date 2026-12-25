@@ -113,9 +113,23 @@ object MixerReducer {
         rejectIfNotReady(state, deck)?.let { return it }
         val d = state.deck(deck)
         if (d.isPlaying) return MixerTransition(state)
+        // Al final de la pista, Play vuelve al punto cue (o al inicio si el cue también está al final).
+        val atEnd = d.durationMs > 0 && d.positionMs >= d.durationMs
+        val start = when {
+            !atEnd -> d.positionMs
+            d.cuePointMs < d.durationMs -> d.cuePointMs
+            else -> 0L
+        }
         // Play mientras se mantiene Cue: sigue sonando y deja de ser preescucha.
         return MixerTransition(
-            state.withDeck(deck) { it.copy(isPlaying = true, isCuePreviewing = false) },
+            state.withDeck(deck) {
+                it.copy(
+                    isPlaying = true,
+                    isCuePreviewing = false,
+                    positionMs = start,
+                    endingSoonNotified = if (atEnd) false else it.endingSoonNotified,
+                )
+            },
             listOf(FeedbackCue.PlayStarted(deck)),
         )
     }

@@ -246,4 +246,36 @@ class MixerReducerExtraTest {
         assertEquals(1, calls)
         assertEquals(EngineStatus.RUNNING, dispatcher.state.value.engineStatus)
     }
+
+    private fun ended(cueMs: Long? = null): MixerState {
+        var s = ready()
+        if (cueMs != null) {
+            s = MixerReducer.reduce(s, DjAction.SeekTo(DeckId.A, cueMs)).state
+            s = MixerReducer.reduce(s, DjAction.CuePressed(DeckId.A)).state
+            s = MixerReducer.reduce(s, DjAction.CueReleased(DeckId.A)).state
+        }
+        s = MixerReducer.reduce(s, DjAction.Play(DeckId.A)).state
+        return MixerReducer.reduce(s, EngineEvent.TrackEnded(DeckId.A)).state
+    }
+
+    @Test
+    fun `play al final de la pista vuelve al punto cue`() {
+        val t = MixerReducer.reduce(ended(cueMs = 30_000L), DjAction.Play(DeckId.A))
+        assertTrue(t.state.deckA.isPlaying)
+        assertEquals(30_000L, t.state.deckA.positionMs)
+        assertFalse(t.state.deckA.endingSoonNotified)
+    }
+
+    @Test
+    fun `play al final con el cue al final vuelve al inicio`() {
+        val s = ended().withDeck(DeckId.A) { it.copy(cuePointMs = track.durationMs) }
+        val t = MixerReducer.reduce(s, DjAction.Play(DeckId.A))
+        assertEquals(0L, t.state.deckA.positionMs)
+    }
+
+    @Test
+    fun `play a mitad de pista no mueve la posicion`() {
+        val s = MixerReducer.reduce(ready(), DjAction.SeekTo(DeckId.A, 45_000L)).state
+        assertEquals(45_000L, MixerReducer.reduce(s, DjAction.Play(DeckId.A)).state.deckA.positionMs)
+    }
 }

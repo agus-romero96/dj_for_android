@@ -27,7 +27,11 @@ public:
     void setGain(float gain) { mGain.store(gain, std::memory_order_relaxed); }
     void setPfl(bool enabled) { mPfl.store(enabled, std::memory_order_relaxed); }
 
-    int64_t positionFrames() const { return mPosition.load(std::memory_order_relaxed); }
+    /** Si hay una búsqueda pendiente devuelve su destino: el sondeo nunca "vuelve atrás". */
+    int64_t positionFrames() const {
+        const int64_t seek = mSeekRequest.load(std::memory_order_acquire);
+        return seek != kNoSeek ? seek : mPosition.load(std::memory_order_relaxed);
+    }
     bool isPlaying() const { return mPlaying.load(std::memory_order_relaxed); }
     bool hasEnded() const { return mEnded.load(std::memory_order_relaxed); }
     float gain() const { return mGain.load(std::memory_order_relaxed); }
@@ -39,6 +43,9 @@ public:
 
 private:
     static constexpr int64_t kNoSeek = -1;
+    /** Rampa anticlics: 5 ms a 48 kHz para arrancar, pausar y saltar. */
+    static constexpr int32_t kRampFrames = kEngineSampleRate / 200;
+    static constexpr float kRampStep = 1.0f / static_cast<float>(kRampFrames);
 
     std::atomic<PcmBuffer*> mBuffer{nullptr};
     std::atomic<bool> mPlaying{false};
@@ -47,6 +54,11 @@ private:
     std::atomic<float> mGain{0.8f};
     std::atomic<int64_t> mSeekRequest{kNoSeek};
     std::atomic<int64_t> mPosition{0};
+
+    // Solo hilo de audio.
+    float mRamp = 0.0f;                  // 0 = silencio, 1 = volumen pleno
+    int64_t mPendingSeek = kNoSeek;      // salto que espera a que la rampa llegue a 0
+    const PcmBuffer* mLastBuffer = nullptr;
 };
 
 }  // namespace dj
