@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import com.djaccesible.app.R
 import com.djaccesible.app.feedback.AndroidFeedbackPhrases
 import com.djaccesible.app.ui.components.AccessibleStepControl
@@ -45,6 +46,8 @@ import com.djaccesible.app.ui.components.ActionButtons
 import com.djaccesible.app.ui.components.AdjustableControl
 import com.djaccesible.app.ui.components.StepExtraAction
 import com.djaccesible.app.ui.components.percentStepActions
+import com.djaccesible.core.audio.AudioApi
+import com.djaccesible.core.audio.EngineInfo
 import com.djaccesible.core.domain.ControlSteps
 import com.djaccesible.core.domain.DeckId
 import com.djaccesible.core.domain.DeckState
@@ -60,13 +63,18 @@ import com.djaccesible.core.domain.MixerState
  * Column con scroll (no LazyColumn): todos los nodos existen siempre.
  */
 @Composable
-fun MixScreen(mixer: MixerState, phrases: AndroidFeedbackPhrases, onAction: (DjAction) -> Unit) {
+fun MixScreen(
+    mixer: MixerState,
+    engineInfo: EngineInfo?,
+    phrases: AndroidFeedbackPhrases,
+    onAction: (DjAction) -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         DeckPanel(mixer.deckA, phrases, onAction)
-        MixerPanel(mixer, phrases, onAction)
+        MixerPanel(mixer, engineInfo, phrases, onAction)
         DeckPanel(mixer.deckB, phrases, onAction)
     }
 }
@@ -135,21 +143,11 @@ private fun DeckPanel(deck: DeckState, phrases: AndroidFeedbackPhrases, onAction
         }
 
         // 6. Preescucha (PFL): visible siempre, se usa mucho al mezclar.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .toggleable(
-                    value = deck.pflEnabled,
-                    role = Role.Switch,
-                    onValueChange = { onAction(DjAction.SetPfl(id, it)) },
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(stringResource(R.string.pfl_label, name))
-            Switch(checked = deck.pflEnabled, onCheckedChange = null)
-        }
+        SwitchRow(
+            label = stringResource(R.string.pfl_label, name),
+            checked = deck.pflEnabled,
+            onCheckedChange = { onAction(DjAction.SetPfl(id, it)) },
+        )
 
         // 7. Más opciones (botones visibles equivalentes a las acciones del lector).
         MoreOptionsButton(stringResource(R.string.more_options_deck, name), expanded) { expanded = !expanded }
@@ -227,7 +225,12 @@ private fun CueButton(id: DeckId, onAction: (DjAction) -> Unit) {
 }
 
 @Composable
-private fun MixerPanel(mixer: MixerState, phrases: AndroidFeedbackPhrases, onAction: (DjAction) -> Unit) {
+private fun MixerPanel(
+    mixer: MixerState,
+    engineInfo: EngineInfo?,
+    phrases: AndroidFeedbackPhrases,
+    onAction: (DjAction) -> Unit,
+) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val label = stringResource(R.string.crossfader_label)
     val adjust: (Int) -> Unit = { onAction(DjAction.AdjustCrossfader(it)) }
@@ -252,9 +255,58 @@ private fun MixerPanel(mixer: MixerState, phrases: AndroidFeedbackPhrases, onAct
             val announce = StepExtraAction(stringResource(R.string.action_announce_status)) {
                 onAction(DjAction.AnnounceStatus())
             }
-            ActionButtons(listOf(announce) + extras + percentStepActions(label, adjust))
+            ActionButtons(listOf(announce))
+            // Prueba de sonido: tono en el Master + estado del motor.
+            SwitchRow(
+                label = stringResource(R.string.test_tone_label),
+                checked = mixer.testToneEnabled,
+                onCheckedChange = { onAction(DjAction.SetTestTone(it)) },
+            )
+            Text(engineInfoText(engineInfo), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+            ActionButtons(extras + percentStepActions(label, adjust))
         }
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun engineInfoText(info: EngineInfo?): String {
+    if (info == null) return stringResource(R.string.engine_info_unavailable)
+    val baseMode = stringResource(
+        when {
+            info.lowLatency && info.exclusive -> R.string.engine_mode_exclusive_low
+            info.lowLatency -> R.string.engine_mode_shared_low
+            else -> R.string.engine_mode_normal
+        },
+    )
+    val mode = if (info.fallbackLevel > 0) stringResource(R.string.engine_mode_fallback, baseMode) else baseMode
+    val api = when (info.api) {
+        AudioApi.AAUDIO -> "AAudio"
+        AudioApi.OPENSL_ES -> "OpenSL ES"
+        AudioApi.UNKNOWN -> stringResource(R.string.unknown_value)
+    }
+    val latency = info.latencyMs?.let { stringResource(R.string.latency_ms, it.roundToInt()) }
+        ?: stringResource(R.string.unknown_value)
+    val xRuns = info.xRuns?.toString() ?: stringResource(R.string.unknown_count)
+    return stringResource(
+        R.string.engine_info, api, mode, info.sampleRate, latency,
+        info.bufferFrames, info.bufferCapacityFrames, info.framesPerBurst, xRuns, info.restarts,
+    )
+}
+
+/** Fila con interruptor: una sola parada (toggleable fusiona texto y Switch). */
+@Composable
+private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

@@ -140,6 +140,12 @@ app ──► core-domain   (Kotlin puro)
   (`getXRunCount`).
 - Recuperación: en `onErrorAfterClose` (p. ej. se desconectan audífonos USB) reabrir el stream en
   un hilo aparte y emitir `EngineEvent` para avisar al usuario.
+- **Los lectores de pantalla pueden forzar la ruta de audio.** Visto en dispositivo: SandFly llama a
+  `setCommunicationDevice(altavoz)` con audífonos de jack; el sistema mueve la salida principal al
+  altavoz y AAudio lo trata como desconexión (bucle de reaperturas cada ~100 ms). Por eso el motor
+  tiene niveles de respaldo (AAudio exclusivo → compartido → modo normal → OpenSL ES, que sigue la
+  ruta sin desconectarse) y un freno anti-bucle. Nunca quitar esos respaldos; en Fase 3 (Cue por
+  audífonos) tener en cuenta que el lector puede quedarse con la ruta.
 - Oboe se integra **solo vía Prefab** (`com.google.oboe:oboe`, `buildFeatures.prefab = true`,
   `find_package(oboe REQUIRED CONFIG)`, `-DANDROID_STL=c++_shared`).
 

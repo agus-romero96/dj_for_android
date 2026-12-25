@@ -36,6 +36,9 @@ sealed interface DjAction {
     data class LoadTrack(val deck: DeckId, val track: Track) : DjAction
     data class EjectTrack(val deck: DeckId) : DjAction
 
+    // --- Diagnóstico / prueba de sonido ---
+    data class SetTestTone(val enabled: Boolean) : DjAction
+
     // --- Feedback bajo demanda ---
     /** deck == null: resumen de ambos decks y crossfader. */
     data class AnnounceStatus(val deck: DeckId? = null) : DjAction
@@ -45,6 +48,8 @@ sealed interface DjAction {
 sealed interface EngineEvent {
     data object EngineStarted : EngineEvent
     data class EngineFailed(val reason: String) : EngineEvent
+    /** La salida se perdió (p. ej. audífonos desconectados) y el motor la reabrió solo. */
+    data object OutputRestarted : EngineEvent
     data class TrackLoaded(val deck: DeckId, val durationMs: Long) : EngineEvent
     data class TrackLoadFailed(val deck: DeckId, val reason: String) : EngineEvent
     data class PositionChanged(val deck: DeckId, val positionMs: Long) : EngineEvent

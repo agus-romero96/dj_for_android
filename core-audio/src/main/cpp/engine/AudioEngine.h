@@ -4,6 +4,7 @@
 
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -30,6 +31,12 @@ public:
     void stop();
     /** true si el stream murió (p. ej. se desconectaron los audífonos) y hay que reiniciar. */
     bool needsRestart() const { return mNeedsRestart.load(std::memory_order_relaxed); }
+
+    /** Diagnóstico para la UI. Devuelve false si no hay stream abierto. Hilo de control. */
+    bool getInfo(double out[kInfoSize]);
+    /** Si hubo underruns nuevos, amplía el búfer una ráfaga. Devuelve true si lo cambió. */
+    bool tuneBuffer();
+    void setTestTone(bool enabled) { mTestTone.store(enabled, std::memory_order_relaxed); }
 
     /** Bloqueante (decodifica). Llamar desde Dispatchers.IO. */
     bool loadTrack(int deck, int fd, int64_t offset, int64_t length, std::string& error);
@@ -70,6 +77,23 @@ private:
     std::atomic<float> mMasterGain{1.0f};
     std::atomic<float> mCueGain{0.8f};
     std::atomic<OutputMode> mOutputMode{OutputMode::MasterStereo};
+    std::atomic<bool> mTestTone{false};
+    float mTonePhase = 0.0f;      // Solo hilo de audio.
+    int32_t mLastXRuns = 0;       // Solo hilo de control (bajo mControlMutex).
+
+    /**
+     * Respaldo de configuración. Si otra app fuerza la ruta (visto: SandFly llama a
+     * setCommunicationDevice(altavoz) con audífonos de jack), el sistema mueve la salida y AAudio
+     * lo trata como desconexión: el stream muere al instante, en bucle. Si un stream muere antes
+     * de kQuickDeathMs, la siguiente apertura baja un nivel:
+     * 0 AAudio baja latencia exclusiva, 1 compartida, 2 modo normal,
+     * 3 OpenSL ES (sigue la ruta del sistema sin desconectarse).
+     */
+    static constexpr int kMaxFallbackLevel = 3;
+    static constexpr int64_t kQuickDeathMs = 2000;
+    int mFallbackLevel = 0;
+    int32_t mRestarts = 0;
+    std::chrono::steady_clock::time_point mOpenedAt{};
 
     // Buffers de trabajo preasignados (kMaxFramesPerCallback * estéreo).
     std::array<std::vector<float>, kNumDecks> mDeckScratch;

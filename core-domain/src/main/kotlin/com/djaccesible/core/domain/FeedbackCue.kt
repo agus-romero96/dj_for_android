@@ -31,6 +31,7 @@ sealed interface FeedbackCue {
     data class ActionRejected(val reason: RejectReason, val deck: DeckId? = null) : FeedbackCue
     data class AnnounceRequested(val deck: DeckId?) : FeedbackCue
     data class EngineProblem(val reason: String) : FeedbackCue
+    data object OutputRestarted : FeedbackCue
 }
 
 data class MixerTransition(

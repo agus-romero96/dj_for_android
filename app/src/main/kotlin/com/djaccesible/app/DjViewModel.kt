@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.djaccesible.app.feedback.AndroidFeedbackPhrases
 import com.djaccesible.core.audio.AudioEngineController
+import com.djaccesible.core.audio.EngineInfo
 import com.djaccesible.core.domain.DeckId
 import com.djaccesible.core.domain.DjAction
 import com.djaccesible.core.domain.FeedbackCue
@@ -51,6 +52,9 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     private val engine = AudioEngineController(dispatcher, container.trackSourceOpener, viewModelScope)
+
+    /** Diagnóstico del motor para "Más opciones del mezclador" (soundcheck). */
+    val engineInfo: StateFlow<EngineInfo?> = engine.engineInfo
 
     private val feedbackListener = TransitionListener { _, after, _, feedback ->
         if (feedback.isEmpty()) return@TransitionListener
@@ -127,6 +131,7 @@ class DjViewModel(app: Application) : AndroidViewModel(app) {
                 is FeedbackCue.TrackLoadFailed -> app.getString(R.string.alert_load_failed, cue.deck.name, cue.reason)
                 is FeedbackCue.TrackEndingSoon -> app.getString(R.string.tts_ending_soon, cue.deck.name)
                 is FeedbackCue.EngineProblem -> app.getString(R.string.engine_error, cue.reason)
+                FeedbackCue.OutputRestarted -> app.getString(R.string.output_restarted)
                 else -> null
             }
         }

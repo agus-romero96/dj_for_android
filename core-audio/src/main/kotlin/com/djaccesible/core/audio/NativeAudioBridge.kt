@@ -14,6 +14,11 @@ internal object NativeAudioBridge {
     external fun nativeStart(handle: Long): Boolean
     external fun nativeStop(handle: Long)
     external fun nativeNeedsRestart(handle: Long): Boolean
+    external fun nativeTuneBuffer(handle: Long): Boolean
+    external fun nativeSetTestTone(handle: Long, enabled: Boolean)
+
+    /** Ver EngineInfoIndex en AudioTypes.h; null si no hay stream abierto. */
+    external fun nativeGetEngineInfo(handle: Long): DoubleArray?
 
     /** null = éxito; si no, mensaje de error. No cierra [fd]. */
     external fun nativeLoadTrack(handle: Long, deck: Int, fd: Int, offset: Long, length: Long): String?

@@ -27,6 +27,7 @@ import com.djaccesible.app.MainTab
 import com.djaccesible.app.R
 import com.djaccesible.app.UiState
 import com.djaccesible.app.feedback.AndroidFeedbackPhrases
+import com.djaccesible.core.audio.EngineInfo
 import com.djaccesible.core.domain.DeckId
 import com.djaccesible.core.domain.DjAction
 import com.djaccesible.core.domain.MixerState
@@ -40,6 +41,7 @@ import com.djaccesible.core.domain.Track
 fun NormalScreen(
     mixer: MixerState,
     ui: UiState,
+    engineInfo: EngineInfo?,
     phrases: AndroidFeedbackPhrases,
     onAction: (DjAction) -> Unit,
     onTabSelected: (MainTab) -> Unit,
@@ -69,7 +71,7 @@ fun NormalScreen(
             AlertRegion(ui.alert)
             Column(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)) {
                 when (ui.tab) {
-                    MainTab.MIX -> MixScreen(mixer, phrases, onAction)
+                    MainTab.MIX -> MixScreen(mixer, engineInfo, phrases, onAction)
                     MainTab.LIBRARY -> LibraryScreen(ui.library, phrases, onLoadTrack, onRequestPermission)
                 }
             }

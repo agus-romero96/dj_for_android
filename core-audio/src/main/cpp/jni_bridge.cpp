@@ -39,6 +39,23 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeNeedsRestart)(JNIEnv*, jobject, jlong ha
     return handle != 0 && engineFrom(handle)->needsRestart() ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT jboolean JNICALL JNI_FN(nativeTuneBuffer)(JNIEnv*, jobject, jlong handle) {
+    return handle != 0 && engineFrom(handle)->tuneBuffer() ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL JNI_FN(nativeSetTestTone)(JNIEnv*, jobject, jlong handle, jboolean enabled) {
+    if (handle != 0) engineFrom(handle)->setTestTone(enabled == JNI_TRUE);
+}
+
+/** Array de dj::kInfoSize doubles (ver EngineInfoIndex) o null si no hay stream. */
+JNIEXPORT jdoubleArray JNICALL JNI_FN(nativeGetEngineInfo)(JNIEnv* env, jobject, jlong handle) {
+    double info[dj::kInfoSize];
+    if (handle == 0 || !engineFrom(handle)->getInfo(info)) return nullptr;
+    jdoubleArray result = env->NewDoubleArray(dj::kInfoSize);
+    if (result != nullptr) env->SetDoubleArrayRegion(result, 0, dj::kInfoSize, info);
+    return result;
+}
+
 /** Devuelve null si cargó bien, o el mensaje de error. El fd lo cierra Kotlin. */
 JNIEXPORT jstring JNICALL JNI_FN(nativeLoadTrack)(JNIEnv* env, jobject, jlong handle, jint deck,
                                                   jint fd, jlong offset, jlong length) {

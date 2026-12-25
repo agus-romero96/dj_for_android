@@ -27,6 +27,8 @@ class AndroidFeedbackPhrases(private val context: Context) : FeedbackPhrases {
     override fun engineProblem(cue: FeedbackCue.EngineProblem): String =
         context.getString(R.string.engine_error, cue.reason)
 
+    override fun outputRestarted(): String = context.getString(R.string.output_restarted)
+
     fun deckStatus(deck: DeckState): String {
         val track = deck.track ?: return context.getString(R.string.tts_deck_empty, deck.deckId.name)
         return context.getString(

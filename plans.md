@@ -1,6 +1,6 @@
 # Plan del proyecto: DJ Accesible para Android
 
-Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hito 2 completado. Siguiente: diseño de Hitos 3 y 4 (pendiente de visto bueno).
+Estado: Fase 1, Hito 1 completado; Vista Normal simplificada y probada con SandFly. Hitos 1, 2 y 3 completados. Siguiente: Hito 4 (decodificación y carga de pistas).
 
 Leyenda: [ ] pendiente, [x] hecho, [~] en curso.
 
@@ -43,9 +43,16 @@ háptico y TTS interno.
 ## Fase 1: desglose técnico
 
 Decisiones de diseño de la Fase 1:
-- Decodificación de la pista **completa a RAM** como `float` estéreo a la frecuencia del stream
-  (simple y permite búsqueda instantánea). Límite: ~10 min por pista (~230 MB por deck a 48 kHz);
-  si la pista excede el límite se rechaza con mensaje claro. Streaming llega en Fase 2.
+- Decodificación de la pista **completa a RAM** como **int16** estéreo a 48 kHz (decidido
+  2026-12-24): ~11 MB por minuto, ~115 MB por deck para el límite de 10 min. Se convierte a
+  `float` al vuelo en `Deck::render`, así la mezcla y el DSP de Fase 2 trabajan en float.
+  Si la pista excede el límite se rechaza con mensaje claro. Streaming llega en Fase 2.
+- **Frecuencia fija del motor: 48000 Hz.** Oboe convierte si el dispositivo usa otra; así las
+  pistas ya decodificadas siguen valiendo tras reconectar a otra salida (p. ej. Bluetooth).
+- **Load Lock** (decidido 2026-12-24): cargar en un deck que está sonando se rechaza con el aviso
+  "Deck A está sonando, páusalo primero". Evita cortar al público por error en vivo.
+- **Información del motor y tono de 440 Hz** siempre visibles en "Más opciones del mezclador"
+  (soundcheck antes de un evento).
 - Decodificador: NDK `AMediaExtractor` + `AMediaCodec` (MP3/WAV/FLAC sin librerías extra) y
   remuestreo con `oboe::resampler::MultiChannelResampler` si la frecuencia difiere.
 - Comunicación Kotlin → C++: parámetros por `std::atomic`; comandos (play, seek, cargar) por cola
@@ -94,22 +101,34 @@ Criterios de aceptación:
 - Cobertura del reducer ≥ 90% de ramas. Resultado: 37 tests, 96% de ramas en el dominio
   (`./gradlew :core-domain:koverVerify` falla si baja de 90%).
 
-### Hito 3: Motor Oboe emitiendo sonido de prueba
+### Hito 3: Motor Oboe emitiendo sonido de prueba [x]
 Tareas:
-- [ ] `AudioEngine::start/stop` abre stream Oboe de baja latencia (float, estéreo).
-- [ ] Tono de prueba de 440 Hz detrás de un flag de depuración.
-- [ ] Recuperación al desconectar audífonos (`onErrorAfterClose` → reabrir).
-- [ ] Puente JNI y `AudioEngineController.start()/stop()` ligados al ciclo de vida.
+- [x] `AudioEngine::start/stop` abre stream Oboe de baja latencia (float, estéreo, 48 kHz fijos).
+- [x] Tono de prueba de 440 Hz (`DjAction.SetTestTone`), interruptor en "Más opciones del mezclador".
+- [x] Recuperación al desconectar audífonos: reinicio automático (3 intentos) y aviso
+  "Salida de audio cambiada"; si falla, reintento cada 5 s.
+- [x] Ajuste anticortes: si suben los underruns, ampliar el búfer una ráfaga (fuera del callback).
+- [x] Respaldo de configuración ante desconexiones inmediatas (AAudio exclusivo → compartido →
+  normal → OpenSL ES) y freno anti-bucle. Causa real encontrada: SandFly fuerza el altavoz con
+  `setCommunicationDevice` y AAudio se desconectaba en bucle con audífonos de jack.
+- [x] Información del motor (API, modo, Hz, latencia, búfer, cortes) visible en la UI.
+- [x] Puente JNI y `AudioEngineController.start()/stop()` ligados al ciclo de vida.
 Criterios de aceptación:
-- En dispositivo físico se oye el tono; `logcat` muestra latencia estimada, sample rate y burst.
+- En dispositivo físico se oye el tono; la UI muestra latencia estimada, sample rate y búfer.
 - Desconectar/conectar audífonos con cable o Bluetooth no deja la app muda.
 - Revisión: `onAudioReady` sin asignaciones, locks ni logs.
+- Resultado (2026-12-24, JDY-LX3 + SandFly): tono audible; UI muestra AAudio, 48000 Hz,
+  latencia 22 ms en altavoz, búfer 512 de 2048. Con jack y SandFly forzando altavoz: estable vía
+  respaldo OpenSL ES; con esa opción de SandFly desactivada: AAudio estable por el jack.
+  Pendiente de probar con Bluetooth.
 
 ### Hito 4: Decodificación y carga de pistas
 Tareas:
 - [ ] `TrackRepository`: listar audio de MediaStore (permiso `READ_MEDIA_AUDIO` /
   `READ_EXTERNAL_STORAGE` ≤ API 32) y selector SAF (`ACTION_OPEN_DOCUMENT`) como alternativa.
-- [ ] `AudioDecoder` (NDK MediaCodec) a `PcmBuffer` float estéreo + remuestreo.
+- [ ] `AudioDecoder` (NDK MediaCodec) a `PcmBuffer` int16 estéreo 48 kHz + remuestreo.
+- [ ] Load Lock en el reducer (rechazo + aviso) con tests.
+- [ ] Cancelar una carga en curso si se pide otra en el mismo deck.
 - [ ] Carga en hilo aparte; intercambio atómico del buffer en el `Deck`; liberación fuera del
   hilo de audio.
 - [ ] `EngineEvent.TrackLoaded/TrackLoadFailed` hacia el dispatcher.

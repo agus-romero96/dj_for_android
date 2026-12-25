@@ -38,6 +38,7 @@ enum class HapticPattern(val timings: LongArray, val amplitudes: IntArray) {
             is FeedbackCue.TrackEndingSoon -> LIMIT
             is FeedbackCue.TrackEnded -> PAUSE
             is FeedbackCue.AnnounceRequested -> null
+            FeedbackCue.OutputRestarted -> PAUSE
         }
     }
 }

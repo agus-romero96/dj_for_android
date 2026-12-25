@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
             DjTheme {
                 val mixer by viewModel.mixerState.collectAsStateWithLifecycle()
                 val ui by viewModel.ui.collectAsStateWithLifecycle()
+                val engineInfo by viewModel.engineInfo.collectAsStateWithLifecycle()
 
                 TrackScreenReader(viewModel::setScreenReaderActive)
 
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
                     Screen.NORMAL -> NormalScreen(
                         mixer = mixer,
                         ui = ui,
+                        engineInfo = engineInfo,
                         phrases = viewModel.phrases,
                         onAction = viewModel::onAction,
                         onTabSelected = viewModel::setTab,

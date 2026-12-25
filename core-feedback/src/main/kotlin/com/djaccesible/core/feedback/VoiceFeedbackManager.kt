@@ -9,6 +9,7 @@ interface FeedbackPhrases {
     fun endingSoon(state: MixerState, cue: FeedbackCue.TrackEndingSoon): String
     fun loadFailed(cue: FeedbackCue.TrackLoadFailed): String
     fun engineProblem(cue: FeedbackCue.EngineProblem): String
+    fun outputRestarted(): String
 }
 
 /**
@@ -40,6 +41,7 @@ class VoiceFeedbackManager(
         is FeedbackCue.TrackEndingSoon -> phrases.endingSoon(state, cue).takeUnless { screenReaderHandlesAlerts }
         is FeedbackCue.TrackLoadFailed -> phrases.loadFailed(cue).takeUnless { screenReaderHandlesAlerts }
         is FeedbackCue.EngineProblem -> phrases.engineProblem(cue).takeUnless { screenReaderHandlesAlerts }
+        FeedbackCue.OutputRestarted -> phrases.outputRestarted().takeUnless { screenReaderHandlesAlerts }
         else -> null
     }
 

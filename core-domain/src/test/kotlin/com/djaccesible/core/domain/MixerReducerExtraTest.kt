@@ -151,6 +151,22 @@ class MixerReducerExtraTest {
     }
 
     @Test
+    fun `salida reiniciada vuelve a running y avisa`() {
+        val failed = MixerReducer.reduce(MixerState(), EngineEvent.EngineFailed("x")).state
+        val t = MixerReducer.reduce(failed, EngineEvent.OutputRestarted)
+        assertEquals(EngineStatus.RUNNING, t.state.engineStatus)
+        assertEquals(listOf(FeedbackCue.OutputRestarted), t.feedback)
+    }
+
+    @Test
+    fun `tono de prueba se activa y desactiva sin feedback`() {
+        val on = MixerReducer.reduce(MixerState(), DjAction.SetTestTone(true))
+        assertTrue(on.state.testToneEnabled)
+        assertTrue(on.feedback.isEmpty())
+        assertFalse(MixerReducer.reduce(on.state, DjAction.SetTestTone(false)).state.testToneEnabled)
+    }
+
+    @Test
     fun `fallo de carga marca el deck y avisa`() {
         val t = MixerReducer.reduce(loading(), EngineEvent.TrackLoadFailed(DeckId.A, "formato"))
         assertEquals(LoadStatus.Failed("formato"), t.state.deckA.loadStatus)

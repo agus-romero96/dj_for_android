@@ -6,6 +6,17 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido (Hito 3)
+- Motor a 48000 Hz fijos (Oboe convierte si el dispositivo usa otra frecuencia).
+- Tono de prueba de 440 Hz en el Bus Master (`DjAction.SetTestTone`) e información del motor
+  (API, modo, Hz, latencia, búfer, cortes) en "Más opciones del mezclador".
+- Reconexión automática de la salida (3 intentos, luego cada 5 s) con aviso
+  "Salida de audio cambiada" (`EngineEvent.OutputRestarted`).
+- Ajuste anticortes: el búfer crece una ráfaga cuando aumentan los underruns.
+- Respaldo de la salida: si se desconecta al instante (p. ej. un lector fuerza el altavoz), el
+  motor baja a AAudio compartido, modo normal y, por último, OpenSL ES; freno anti-bucle y aviso
+  "Salida de audio cambiada" como mucho cada 5 s. Información del motor muestra los reinicios.
+
 ### Añadido (Hito 2)
 - 21 tests nuevos del reducer y del dispatcher (37 en total) y Kover con regla de cobertura
   mínima del 90% de ramas en `core-domain` (actual: 96%).

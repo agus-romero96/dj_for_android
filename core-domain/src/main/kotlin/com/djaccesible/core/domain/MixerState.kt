@@ -42,6 +42,8 @@ data class MixerState(
     val masterVolumePercent: Int = ControlSteps.MAX_PERCENT,
     val cueVolumePercent: Int = ControlSteps.DEFAULT_DECK_VOLUME,
     val engineStatus: EngineStatus = EngineStatus.STOPPED,
+    /** Tono de 440 Hz en el Bus Master (prueba de sonido antes de un evento). */
+    val testToneEnabled: Boolean = false,
 ) {
     fun deck(id: DeckId): DeckState = when (id) {
         DeckId.A -> deckA

@@ -64,6 +64,17 @@
     <string name="booth_zone_deck">Zona Deck %1$s. %2$s</string>
     <string name="booth_zone_crossfader">Zona crossfader. %1$s</string>
     <string name="engine_error">Problema con la salida de audio: %1$s</string>
+    <string name="output_restarted">Salida de audio cambiada</string>
+    <string name="test_tone_label">Tono de prueba 440 hercios</string>
+    <string name="engine_info">Motor: %1$s, %2$s. %3$d hercios. Latencia %4$s. Búfer %5$d de %6$d cuadros, ráfaga %7$d. Cortes: %8$s. Reinicios: %9$d</string>
+    <string name="engine_info_unavailable">Motor de audio sin salida</string>
+    <string name="engine_mode_exclusive_low">exclusivo de baja latencia</string>
+    <string name="engine_mode_shared_low">compartido de baja latencia</string>
+    <string name="engine_mode_normal">modo normal, latencia alta</string>
+    <string name="engine_mode_fallback">%1$s (respaldo)</string>
+    <string name="latency_ms">%1$d milisegundos</string>
+    <string name="unknown_value">desconocida</string>
+    <string name="unknown_count">no disponible</string>
 
     <!-- Biblioteca -->
     <string name="library_permission_needed">Para ver tu música, permite el acceso a los archivos de audio.</string>

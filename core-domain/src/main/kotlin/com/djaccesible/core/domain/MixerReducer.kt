@@ -62,11 +62,17 @@ object MixerReducer {
             },
         )
 
+        is DjAction.SetTestTone -> MixerTransition(state.copy(testToneEnabled = action.enabled))
+
         is DjAction.AnnounceStatus -> MixerTransition(state, listOf(FeedbackCue.AnnounceRequested(action.deck)))
     }
 
     fun reduce(state: MixerState, event: EngineEvent): MixerTransition = when (event) {
         EngineEvent.EngineStarted -> MixerTransition(state.copy(engineStatus = EngineStatus.RUNNING))
+        EngineEvent.OutputRestarted -> MixerTransition(
+            state.copy(engineStatus = EngineStatus.RUNNING),
+            listOf(FeedbackCue.OutputRestarted),
+        )
         is EngineEvent.EngineFailed -> MixerTransition(
             state.copy(engineStatus = EngineStatus.ERROR),
             listOf(FeedbackCue.EngineProblem(event.reason)),

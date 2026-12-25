@@ -3,6 +3,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <cmath>
 
 #define LOG_TAG "DjAudioEngine"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -12,6 +13,10 @@ namespace dj {
 
 namespace {
 inline bool validDeck(int deck) { return deck >= 0 && deck < kNumDecks; }
+
+constexpr float kTwoPi = 6.28318530717958647692f;
+constexpr float kToneHz = 440.0f;
+constexpr float kToneGain = 0.25f;  // -12 dB: audible sin saturar.
 }  // namespace
 
 AudioEngine::AudioEngine() {
@@ -25,11 +30,16 @@ AudioEngine::~AudioEngine() { stop(); }
 
 bool AudioEngine::openStreamLocked() {
     oboe::AudioStreamBuilder builder;
-    builder.setDirection(oboe::Direction::Output)
-            ->setPerformanceMode(oboe::PerformanceMode::LowLatency)
-            ->setSharingMode(oboe::SharingMode::Exclusive)
+    builder.setAudioApi(mFallbackLevel >= 3 ? oboe::AudioApi::OpenSLES : oboe::AudioApi::Unspecified)
+            ->setDirection(oboe::Direction::Output)
+            ->setPerformanceMode(mFallbackLevel == 2 ? oboe::PerformanceMode::None
+                                                     : oboe::PerformanceMode::LowLatency)
+            ->setSharingMode(mFallbackLevel >= 1 ? oboe::SharingMode::Shared
+                                                 : oboe::SharingMode::Exclusive)
             ->setFormat(oboe::AudioFormat::Float)
             ->setChannelCount(oboe::ChannelCount::Stereo)
+            ->setSampleRate(kEngineSampleRate)
+            ->setSampleRateConversionQuality(oboe::SampleRateConversionQuality::Medium)
             ->setUsage(oboe::Usage::Media)
             ->setContentType(oboe::ContentType::Music)
             ->setDataCallback(this)
@@ -43,8 +53,11 @@ bool AudioEngine::openStreamLocked() {
     }
     mStream->setBufferSizeInFrames(mStream->getFramesPerBurst() * 2);
     mSampleRate.store(mStream->getSampleRate(), std::memory_order_relaxed);
-    LOGI("Stream abierto: %d Hz, burst %d, sharing %s", mStream->getSampleRate(),
-         mStream->getFramesPerBurst(), oboe::convertToText(mStream->getSharingMode()));
+    mLastXRuns = 0;
+    mOpenedAt = std::chrono::steady_clock::now();
+    LOGI("Stream abierto (nivel %d): %d Hz, burst %d, sharing %s", mFallbackLevel,
+         mStream->getSampleRate(), mStream->getFramesPerBurst(),
+         oboe::convertToText(mStream->getSharingMode()));
     return true;
 }
 
@@ -58,8 +71,18 @@ void AudioEngine::closeStreamLocked() {
 
 bool AudioEngine::start() {
     std::lock_guard<std::mutex> lock(mControlMutex);
-    // TODO(Hito 3): tono de prueba, medición de latencia y ajuste dinámico del buffer (xruns).
-    if (mNeedsRestart.exchange(false)) closeStreamLocked();
+    // Tras un error, el stream viejo ya está cerrado por Oboe: se descarta y se abre otro.
+    if (mNeedsRestart.exchange(false)) {
+        const auto livedMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - mOpenedAt).count();
+        if (livedMs < kQuickDeathMs && mFallbackLevel < kMaxFallbackLevel) {
+            ++mFallbackLevel;
+            LOGI("El stream murió a los %lld ms: bajando a nivel %d", static_cast<long long>(livedMs),
+                 mFallbackLevel);
+        }
+        ++mRestarts;
+        closeStreamLocked();
+    }
     if (!mStream && !openStreamLocked()) return false;
     return mStream->requestStart() == oboe::Result::OK;
 }
@@ -67,6 +90,40 @@ bool AudioEngine::start() {
 void AudioEngine::stop() {
     std::lock_guard<std::mutex> lock(mControlMutex);
     closeStreamLocked();
+}
+
+bool AudioEngine::getInfo(double out[kInfoSize]) {
+    std::lock_guard<std::mutex> lock(mControlMutex);
+    if (!mStream) return false;
+    const auto api = mStream->getAudioApi();
+    out[kInfoAudioApi] = api == oboe::AudioApi::AAudio ? 2 : (api == oboe::AudioApi::OpenSLES ? 1 : 0);
+    out[kInfoSampleRate] = mStream->getSampleRate();
+    out[kInfoFramesPerBurst] = mStream->getFramesPerBurst();
+    out[kInfoBufferSize] = mStream->getBufferSizeInFrames();
+    out[kInfoBufferCapacity] = mStream->getBufferCapacityInFrames();
+    const auto xruns = mStream->getXRunCount();
+    out[kInfoXRuns] = xruns ? xruns.value() : -1;
+    const auto latency = mStream->calculateLatencyMillis();
+    out[kInfoLatencyMs] = latency ? latency.value() : -1.0;
+    out[kInfoExclusive] = mStream->getSharingMode() == oboe::SharingMode::Exclusive ? 1 : 0;
+    out[kInfoLowLatency] = mStream->getPerformanceMode() == oboe::PerformanceMode::LowLatency ? 1 : 0;
+    out[kInfoRestarts] = mRestarts;
+    out[kInfoFallbackLevel] = mFallbackLevel;
+    return true;
+}
+
+bool AudioEngine::tuneBuffer() {
+    std::lock_guard<std::mutex> lock(mControlMutex);
+    if (!mStream) return false;
+    const auto xruns = mStream->getXRunCount();
+    if (!xruns || xruns.value() <= mLastXRuns) return false;
+    mLastXRuns = xruns.value();
+    const int32_t current = mStream->getBufferSizeInFrames();
+    const int32_t target = std::min(current + mStream->getFramesPerBurst(), mStream->getBufferCapacityInFrames());
+    if (target <= current) return false;
+    const auto result = mStream->setBufferSizeInFrames(target);
+    if (result) LOGI("Underruns: %d. Búfer %d -> %d frames", mLastXRuns, current, result.value());
+    return static_cast<bool>(result);
 }
 
 bool AudioEngine::loadTrack(int deck, int fd, int64_t offset, int64_t length, std::string& error) {
@@ -156,6 +213,18 @@ oboe::DataCallbackResult AudioEngine::onAudioReady(oboe::AudioStream* stream, vo
             deckPtrs[d] = mDeckScratch[d].data();
         }
         mMixer.process(deckPtrs, chunk, params, mMasterBus.data(), mCueBus.data());
+        if (mTestTone.load(std::memory_order_relaxed)) {
+            // Tono de prueba solo en el Bus Master (lo que oye el público).
+            const float increment = kTwoPi * kToneHz / static_cast<float>(stream->getSampleRate());
+            float* master = mMasterBus.data();
+            for (int32_t f = 0; f < chunk; ++f) {
+                const float s = kToneGain * std::sin(mTonePhase);
+                master[f * 2] = std::clamp(master[f * 2] + s, -1.0f, 1.0f);
+                master[f * 2 + 1] = std::clamp(master[f * 2 + 1] + s, -1.0f, 1.0f);
+                mTonePhase += increment;
+                if (mTonePhase >= kTwoPi) mTonePhase -= kTwoPi;
+            }
+        }
         routeOutput(mode, mMasterBus.data(), mCueBus.data(),
                     out + static_cast<size_t>(done) * deviceChannels, chunk, deviceChannels);
         done += chunk;
