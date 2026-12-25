@@ -1,5 +1,9 @@
 package com.djaccesible.app.ui.normal
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -105,14 +109,18 @@ private fun DeckPanel(deck: DeckState, phrases: AndroidFeedbackPhrases, onAction
         }
 
         // 2 y 3. Play/Pausa y Cue.
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
+        // Mitad y mitad: con fuente grande el texto pasa a otra línea por palabras, nunca a mitad.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 4.dp),
+        ) {
             val playLabel = stringResource(if (deck.isPlaying) R.string.action_pause else R.string.action_play, name)
             val playState = phrases.playStateText(deck)
             Button(
                 onClick = { onAction(DjAction.TogglePlay(id)) },
-                modifier = Modifier.heightIn(min = 56.dp).semantics { stateDescription = playState },
-            ) { Text(playLabel) }
-            CueButton(id, onAction)
+                modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 56.dp).semantics { stateDescription = playState },
+            ) { Text(playLabel, textAlign = TextAlign.Center) }
+            CueButton(id, onAction, Modifier.weight(1f).fillMaxHeight())
         }
 
         // 4. Volumen (gesto de ajuste: de 10 en 10; acciones: ±1, ±10).
@@ -192,14 +200,14 @@ private fun seekActions(id: DeckId, onAction: (DjAction) -> Unit): List<StepExtr
  * Con lector (doble toque = ACTION_CLICK): pulsar y soltar seguidos, es decir, "fijar punto cue".
  */
 @Composable
-private fun CueButton(id: DeckId, onAction: (DjAction) -> Unit) {
+private fun CueButton(id: DeckId, onAction: (DjAction) -> Unit, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.action_cue, id.name)
     val hint = stringResource(R.string.action_cue_hint)
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.secondary,
         contentColor = MaterialTheme.colorScheme.onSecondary,
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 56.dp)
             .clearAndSetSemantics {
                 contentDescription = label
@@ -218,8 +226,8 @@ private fun CueButton(id: DeckId, onAction: (DjAction) -> Unit) {
                 })
             },
     ) {
-        Box(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
-            Text(label)
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 16.dp), contentAlignment = Alignment.Center) {
+            Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -305,7 +313,7 @@ private fun SwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label)
+        Text(label, modifier = Modifier.weight(1f).padding(end = 8.dp))
         Switch(checked = checked, onCheckedChange = null)
     }
 }

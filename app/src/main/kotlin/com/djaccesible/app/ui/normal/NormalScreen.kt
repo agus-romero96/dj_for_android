@@ -2,6 +2,8 @@ package com.djaccesible.app.ui.normal
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -76,18 +79,21 @@ fun NormalScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TopBar(onEnterBooth: () -> Unit) {
-    Row(
+    // FlowRow: con fuente grande el botón baja a otra línea en vez de partir palabras.
+    FlowRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         // Nombre de la app: decorativo, sin parada de foco (el lector ya anuncia la app al abrirla).
+        // hideFromAccessibility (no clearAndSetSemantics) para que los tests sigan viendo su texto.
         Text(
             stringResource(R.string.app_name),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.clearAndSetSemantics {},
+            modifier = Modifier.padding(end = 8.dp).semantics { hideFromAccessibility() },
         )
         OutlinedButton(onClick = onEnterBooth, modifier = Modifier.heightIn(min = 48.dp)) {
             Text(stringResource(R.string.action_enter_booth))

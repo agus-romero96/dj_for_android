@@ -203,7 +203,15 @@ Tareas:
 - [x] Biblioteca: una parada por canción, diálogo Cargar en A / B / Cancelar, vuelve a Mezcla.
 - [x] Probado con SandFly (JDY-LX3, Android 14): navegación, crossfader cae en 50, carga desde
   Biblioteca vuelve a Mezcla y anuncia el aviso.
-- [ ] Probar con TalkBack (y Jieshuo) cuando haya audio real (criterios abajo).
+- [x] Probado con Jieshuo (2026-12-25, JDY-LX3): tan manejable como con SandFly.
+- [ ] Probar con TalkBack: flujo completo y teclas de volumen sobre un mando (criterios abajo).
+- [x] Tests de UI en el PC (Robolectric, `AccessibilityScreensTest`): Mezcla y Biblioteca en claro
+  y oscuro, fuente al 100 % y 200 %; reglas ATF (las de Accessibility Scanner), nombre y 48 dp en
+  cada parada pulsable, y ninguna palabra partida. Capturas en `app/build/a11y/`.
+- [x] Arreglado con fuente al 200 %: "Modo Cabina" y "Cue" se partían a mitad de palabra
+  (barra superior en FlowRow; Play y Cue a mitad de ancho) e interruptor de Preescucha recortado.
+- Nota: las teclas de volumen sobre un mando enfocado las gestiona el lector (TalkBack lo hace
+  con controles que exponen `setProgress`, como los nuestros); no se interceptan en la app.
 Criterios de aceptación (en dispositivo físico):
 - Con **TalkBack**: cargar 2 pistas, reproducir ambas, mezclar de A a B con el crossfader y
   pausar, sin desactivar TalkBack y sin gestos de arrastre.

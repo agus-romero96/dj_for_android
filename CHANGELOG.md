@@ -6,6 +6,12 @@ versionado según [SemVer](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Cambiado (Hito 7, en curso)
+- Con fuente grande, ningún botón parte palabras: barra superior flexible, Play y Cue a medio
+  ancho, interruptor de Preescucha completo.
+- Tests de accesibilidad de la UI en el PC (Robolectric + reglas de Accessibility Scanner).
+- Probado con Jieshuo además de SandFly.
+
 ### Añadido (Hito 6)
 - Suavizado de 20 ms en volúmenes, crossfader y envío a audífonos (sin escalones ni clics).
 - Curva de volumen al cuadrado, tipo mezclador, en todos los mandos de volumen.
